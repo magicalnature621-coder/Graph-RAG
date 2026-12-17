@@ -22,6 +22,12 @@ In a terminal with the project's virtual environment active, run `python app.py 
 
 With the saved key, `Start.cmd` or `python app.py` opens the app on port 8766. Use **Answer model** above the question box to choose Groq, Ollama or Graph only. Changing models keeps the current graph and question. Send the question again to compare answers. The browser remembers your choice for this site. Only the provider name is stored in the browser. Questions, graph facts and selected source excerpts go to Groq. `GROQ_API_KEY` overrides the saved value in Groq mode. `python app.py --ollama` uses local generation on port 8765 without reading the file. Remove the GROQ_API_KEY entry from the file to return to local generation by default.
 
+### Troubleshooting answers
+
+If Groq rejects the saved key, select **Groq → Update Groq key**, enter a valid key from [Groq Console](https://console.groq.com/keys) and choose **Verify & save**. The app checks the read-only model list before writing to the local file. Send your question again. This form appears for locally managed keys on loopback. Environment-provided keys must be updated through the environment.
+
+Ollama streams partial text to the browser. The local prompt includes at most three short excerpts and the model stays warm for 20 minutes. Rapid repeats of a successful Ollama question use a per-tab cache of up to 24 answers, cleared when you reload or map another repository. Graph evidence remains available if a provider fails.
+
 ## Try the graph
 
 1. Ask **What uses auth.ts?** in the Orbit demo. Select a matching file to see its incoming and outgoing references.

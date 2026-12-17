@@ -34,6 +34,7 @@ class KeyTests(TestCase):
         with (
             patch.dict(os.environ, {"GROQ_API_KEY": ""}),
             patch.object(app, "env_path", return_value=self.path),
+            patch.object(app, "check_groq_key"),
             patch.object(app, "getpass", return_value=self.fake) as prompt,
             patch.object(sys.stdin, "isatty", return_value=True),
             patch.object(app, "create_server") as server,

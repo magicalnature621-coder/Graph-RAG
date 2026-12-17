@@ -12,6 +12,7 @@ class Settings:
     groq_model: str = "openai/gpt-oss-20b"
     model_timeout: int = 60
     groq_key: str = field(default="", repr=False)
+    manage_groq_key: bool = False
     cache_size: int = 3
     cache_ttl: int = 1800
 

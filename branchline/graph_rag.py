@@ -10,26 +10,45 @@ def index_repository(url: str) -> Graph:
     return build_graph(repo, files)
 
 
-def ask(graph: Graph, question: str, settings: Settings) -> dict:
+def fallback(evidence, error=None):
+    reason = str(error) or "Ollama unavailable" if error else "Generation disabled"
+    return {
+        "mode": "graph",
+        "paths": evidence.paths,
+        "facts": evidence.summary,
+        "warning": reason if error else "",
+        "key_rejected": isinstance(error, generation.KeyRejected),
+        "answer": f"{evidence.summary}\n\nGraph results only · {reason}",
+    }
+
+
+def answer_events(graph: Graph, question: str, settings: Settings, stream=False):
     evidence = retrieval.retrieve(graph, question)
     if evidence is None:
-        return {
+        yield {
             "mode": "no_match",
             "paths": [],
             "answer": "Try a path or symbol from this repository.",
         }
-
-    if settings.model:
-        try:
+        return
+    if not settings.model:
+        yield fallback(evidence)
+        return
+    try:
+        if stream and not settings.groq_key:
+            pieces = []
+            for part in generation.local_tokens(question, evidence, settings, True):
+                pieces.append(part)
+                yield {"delta": part}
+            answer = "".join(pieces).strip()
+            if not answer:
+                raise generation.ModelUnavailable("Ollama returned no answer.")
+        else:
             answer = generation.generate(question, evidence, settings)
-            return {"mode": "generated", "paths": evidence.paths, "answer": answer}
-        except generation.ModelUnavailable as exc:
-            reason = str(exc) or "Ollama unavailable"
-    else:
-        reason = "Generation disabled"
+        yield {"mode": "generated", "paths": evidence.paths, "answer": answer}
+    except generation.ModelUnavailable as exc:
+        yield fallback(evidence, exc)
 
-    return {
-        "mode": "graph",
-        "paths": evidence.paths,
-        "answer": f"{evidence.summary}\n\nGraph results only · {reason}",
-    }
+
+def ask(graph: Graph, question: str, settings: Settings) -> dict:
+    return next(answer_events(graph, question, settings))

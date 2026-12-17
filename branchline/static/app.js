@@ -1,3 +1,8 @@
+import { showResult, readStream } from "./answers.js";
+let canUpdateKey = false,
+  activeQuestion;
+const localCache = new Map();
+
 const $ = (id) => document.getElementById(id),
   put = (id, t) => ($(id).textContent = t),
   svg = $("map"),
@@ -81,6 +86,8 @@ function select(p, focus) {
   );
 }
 function draw({ graph_id, graph: d }) {
+  activeQuestion?.abort();
+  localCache.clear();
   graphId = graph_id;
   data = d;
   version++;
@@ -257,7 +264,7 @@ $("save").onclick = () => {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 };
 
-async function request(route, body) {
+async function request(route, body, signal, onDelta) {
   const options = body
     ? {
         method: "POST",
@@ -267,11 +274,14 @@ async function request(route, body) {
     : {};
   let response;
   try {
-    response = await fetch("/api/" + route, options);
+    response = await fetch("/api/" + route, { ...options, signal });
   } catch {
     throw new Error(
       "Can't reach Graph-RAG. Run Start.cmd in the project folder, keep the terminal open, then reload this page and map your repository again.",
     );
+  }
+  if (response.headers.get("content-type")?.includes("application/x-ndjson")) {
+    return readStream(response, onDelta);
   }
   if (!response.headers.get("content-type")?.includes("application/json")) {
     throw new Error(
@@ -292,11 +302,15 @@ const notes = {
 };
 
 function describeModel() {
+  $("credentials").hidden = selector.value !== "groq" || !canUpdateKey;
+  $("new-key").value = "";
+  put("key-status", "");
   put("model-note", notes[selector.value]);
   $("model-note").classList.toggle("local", selector.value !== "groq");
 }
 
-function configureModels({ models, default_provider }) {
+function configureModels({ models, default_provider, can_update_key }) {
+  canUpdateKey = can_update_key;
   selector.replaceChildren();
   for (const id of ["groq", "ollama", "graph"]) {
     const name = models[id];
@@ -325,7 +339,31 @@ function configureModels({ models, default_provider }) {
   describeModel();
 }
 
+$("key-form").onsubmit = async (event) => {
+  event.preventDefault();
+  const input = $("new-key"),
+    submit = event.target.querySelector("button");
+  submit.disabled = true;
+  put("key-status", "Checking access with Groq…");
+  try {
+    const saving = request("groq-key", { key: input.value.trim() });
+    input.value = "";
+    await saving;
+    $("credentials").open = false;
+    if (selector.value === "groq") {
+      put("answer", "");
+      put("hits", "");
+      put("key-status", "Key verified and saved. Send your question again.");
+    }
+  } catch (error) {
+    if (selector.value === "groq") put("key-status", error.message);
+  } finally {
+    submit.disabled = false;
+  }
+};
+
 selector.onchange = () => {
+  activeQuestion?.abort();
   ++version;
   put("answer", "");
   put("hits", "");
@@ -361,7 +399,12 @@ $("load").onsubmit = (event) => {
 $("ask").onsubmit = async (event) => {
   event.preventDefault();
   if (!graphId || selector.disabled) return;
+  activeQuestion?.abort();
+  activeQuestion = new AbortController();
   const requestId = ++version;
+  const provider = selector.value,
+    question = $("q").value.trim();
+  put("key-status", "");
   put(
     "answer",
     selector.value === "graph"
@@ -370,14 +413,43 @@ $("ask").onsubmit = async (event) => {
   );
   put("hits", "");
   try {
-    const result = await request("ask", {
-      graph_id: graphId,
-      provider: selector.value,
-      question: $("q").value,
-    });
+    const stream = provider === "ollama";
+    let partial = "";
+    const result =
+      (stream && localCache.get(question)) ||
+      (await request(
+        "ask",
+        {
+          graph_id: graphId,
+          provider,
+          question,
+          stream,
+        },
+        activeQuestion.signal,
+        (chunk) => {
+          if (requestId === version) {
+            partial += chunk;
+            put("answer", partial);
+          }
+        },
+      ));
     if (requestId !== version) return;
-    put("answer", result.answer);
-    for (const path of result.paths) button("hits", path, path);
+    if (stream && result.mode === "generated") {
+      if (localCache.size >= 24)
+        localCache.delete(localCache.keys().next().value);
+      localCache.set(question, result);
+    }
+    showResult($("answer"), result);
+    if (result.key_rejected && canUpdateKey) {
+      $("credentials").open = true;
+      $("credentials").scrollIntoView({ block: "nearest" });
+    }
+    if (result.paths.length) {
+      const title = document.createElement("small");
+      title.textContent = "RELATED FILES";
+      $("hits").append(title);
+      for (const path of result.paths) button("hits", path, path);
+    }
     if (result.paths.length) select(result.paths[0], true);
   } catch (error) {
     if (requestId === version) put("answer", error.message);

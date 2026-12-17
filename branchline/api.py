@@ -1,12 +1,13 @@
 """HTTP boundary. Clients submit questions, never preassembled model prompts."""
 
+import json
 from dataclasses import replace
-from threading import BoundedSemaphore
+from threading import BoundedSemaphore, Lock
 
-from flask import Flask, request
+from flask import Flask, Response, request
 from werkzeug.exceptions import BadRequest, HTTPException, NotFound, ServiceUnavailable
 
-from . import graph_rag
+from . import generation, graph_rag, groq_env
 from .config import Settings
 from .demo import DEMO
 from .ingestion import ImportFailure
@@ -29,6 +30,10 @@ def create_app(settings: Settings | None = None) -> Flask:
     store = GraphStore(settings.cache_size, settings.cache_ttl)
     imports = BoundedSemaphore(1)
     questions = BoundedSemaphore(2)
+    key_lock = Lock()
+    manage_key = (
+        settings.manage_groq_key and settings.host == "127.0.0.1" and bool(settings.groq_key)
+    )
 
     # Keep each route immutable. A choice in one tab must never redirect another tab's question.
     providers = {"graph": replace(settings, model="", groq_key="")}
@@ -78,8 +83,31 @@ def create_app(settings: Settings | None = None) -> Flask:
             "graph": DEMO.export(),
             "uses_groq": default == "groq",
             "default_provider": default,
+            "can_update_key": manage_key,
             "models": {name: config.model for name, config in providers.items()},
         }
+
+    @app.post("/api/groq-key")
+    def update_key():
+        if (
+            not manage_key
+            or request.remote_addr != "127.0.0.1"
+            or request.headers.get("Origin") != request.host_url.rstrip("/")
+        ):
+            return {"error": "Key updates require the local app and a same-origin browser."}, 403
+        key = field("key", 256)
+        with key_lock:
+            try:
+                generation.check_groq_key(key, settings.groq_model)
+                groq_env.save_key(groq_env.env_path(), key)
+            except (ValueError, generation.KeyRejected) as exc:
+                return {"error": str(exc)}, 400
+            except generation.ModelUnavailable as exc:
+                return {"error": str(exc)}, 502
+            except OSError:
+                return {"error": "Cannot write the local .env file."}, 500
+            providers["groq"] = replace(settings, model=settings.groq_model, groq_key=key)
+        return {"saved": True}
 
     @app.post("/api/map")
     def analyze():
@@ -106,8 +134,20 @@ def create_app(settings: Settings | None = None) -> Flask:
             raise NotFound("Repository session expired. Map the repository again.")
         if not questions.acquire(blocking=False):
             raise ServiceUnavailable("Question queue full. Try again shortly.")
+        config = providers[provider]
+        if provider == "ollama" and request.get_json().get("stream") is True:
+
+            def events():
+                for event in graph_rag.answer_events(graph, question, config, stream=True):
+                    if "mode" in event:
+                        event.update(provider=provider, model=config.model)
+                    yield json.dumps(event) + "\n"
+
+            response = Response(events(), mimetype="application/x-ndjson")
+            response.call_on_close(questions.release)
+            return response
         try:
-            result = graph_rag.ask(graph, question, providers[provider])
+            result = graph_rag.ask(graph, question, config)
             return {**result, "provider": provider, "model": providers[provider].model}
         finally:
             questions.release()

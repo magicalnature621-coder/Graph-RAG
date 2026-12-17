@@ -20,7 +20,7 @@ def read_key(path: Path) -> str:
     return ""
 
 
-def save_key(path: Path, key: str) -> None:
+def validate_format(key: str) -> None:
     # Groq keys are single-line tokens. Reject pasted shell commands and assignments.
     if (
         not key.startswith("gsk_")
@@ -29,6 +29,10 @@ def save_key(path: Path, key: str) -> None:
         or not all(char.isalnum() or char in "_-" for char in key)
     ):
         raise ValueError("Paste only the Groq key starting with gsk_. No key was saved.")
+
+
+def save_key(path: Path, key: str) -> None:
+    validate_format(key)
     path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     old = path.read_text(encoding="utf-8-sig") if path.exists() else ""
     lines = [line for line in old.splitlines() if line.partition("=")[0].strip() != "GROQ_API_KEY"]

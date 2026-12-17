@@ -12,6 +12,7 @@ from waitress import create_server
 
 from branchline.api import create_app
 from branchline.config import Settings
+from branchline.generation import ModelUnavailable, check_groq_key
 from branchline.groq_env import env_path, read_key, save_key
 
 
@@ -46,8 +47,9 @@ def main():
         )
         saved = getpass("Paste Groq API key (hidden) and press Enter: ").strip()
         try:
+            check_groq_key(saved, settings.groq_model)
             save_key(path, saved)
-        except ValueError as exc:
+        except (ValueError, ModelUnavailable) as exc:
             parser.error(str(exc))
         print("Saved. Future launches will read the key automatically.")
         if args.save_groq_key:
@@ -62,6 +64,7 @@ def main():
         settings = replace(
             settings,
             groq_key=key,
+            manage_groq_key=not os.getenv("GROQ_API_KEY", "").strip(),
             port=int(os.getenv("GROQ_APP_PORT", "8766")),
             host="127.0.0.1",
         )
