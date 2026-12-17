@@ -112,6 +112,41 @@ pre {
   padding: 10px;
   line-height: 1.6;
 }
+aside h2 {
+  margin: 6px 0 18px;
+}
+.model-panel {
+  margin-bottom: 14px;
+}
+.model-panel label {
+  display: block;
+  margin-bottom: 6px;
+  color: #bacadd;
+  font-size: 13px;
+  font-weight: 600;
+}
+#provider {
+  width: 100%;
+  padding: 10px 8px;
+  font: inherit;
+  background: #1c2938;
+  color: #e5edf7;
+  border: 1px solid #40536b;
+  border-radius: 8px;
+  cursor: pointer;
+}
+#provider:focus-visible {
+  outline: 2px solid #68e5c0;
+}
+#model-note {
+  margin: 7px 0 0;
+  line-height: 1.45;
+  color: #aabdd1;
+  font-size: 12px;
+}
+#model-note.local {
+  color: #68e5c0;
+}
 aside button {
   display: block;
   width: 100%;

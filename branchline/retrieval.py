@@ -51,7 +51,48 @@ def excerpt(code: str, terms: list[str]) -> str:
     )[:900]
 
 
+def overview(graph: Graph) -> Evidence:
+    """Ground broad questions in documentation and the most connected files."""
+    files = [name for name, directory in graph.nodes.items() if not directory]
+    docs = [
+        name
+        for name in files
+        if name.casefold()
+        in {
+            "readme",
+            "readme.md",
+            "readme.rst",
+            "readme.txt",
+            "docs/readme.md",
+            ".github/readme.md",
+        }
+        and graph.source.get(name)
+    ]
+    docs.sort(key=lambda name: name.count("/"))
+    manifests = [
+        name for name in files if name in {"package.json", "pyproject.toml", "Cargo.toml", "go.mod"}
+    ]
+    connected = sorted(graph.adjacent, key=lambda name: -len(graph.adjacent[name]))
+    paths = list(dict.fromkeys(docs + manifests + connected + files))[:MAX_PATHS]
+    facts = [
+        f"{graph.repo} contains {len(files)} files and {len(graph.links)} detected references."
+    ]
+    if docs:
+        facts.append(f"{docs[0]} (opening lines): {graph.source[docs[0]][:500].strip()}")
+    facts.append("Top-level entries: " + ", ".join(graph.children.get("", [])[:15]))
+    facts.extend(f"{a} L{line} → {b}" for a, b, line in graph.links[:MAX_EDGES])
+    snippets = [f"{p}\n{excerpt(graph.source[p], [])}" for p in paths if p in graph.source]
+    return Evidence(paths, "\n".join(facts), snippets)
+
+
 def retrieve(graph: Graph, question: str) -> Evidence | None:
+    query = " ".join(re.findall(r"[\w]+", question.casefold()))
+    if re.fullmatch(
+        r"(?:(?:what is|what does|describe|explain|summarize|tell me about|overview of) )?"
+        r"(?:(?:this|the) )?(?:repo|repository|project|codebase)(?: about| do| for| overview)?",
+        query,
+    ):
+        return overview(graph)
     terms = keywords(question)
     ranked = rank(graph, terms)
     if not ranked:

@@ -1,5 +1,6 @@
 """HTTP boundary. Clients submit questions, never preassembled model prompts."""
 
+from dataclasses import replace
 from threading import BoundedSemaphore
 
 from flask import Flask, request
@@ -28,6 +29,14 @@ def create_app(settings: Settings | None = None) -> Flask:
     store = GraphStore(settings.cache_size, settings.cache_ttl)
     imports = BoundedSemaphore(1)
     questions = BoundedSemaphore(2)
+
+    # Keep each route immutable. A choice in one tab must never redirect another tab's question.
+    providers = {"graph": replace(settings, model="", groq_key="")}
+    if settings.model:
+        providers["ollama"] = replace(settings, groq_key="")
+    if settings.groq_key and settings.groq_model:
+        providers["groq"] = replace(settings, model=settings.groq_model)
+    default = "groq" if "groq" in providers else "ollama" if "ollama" in providers else "graph"
 
     @app.before_request
     def check_origin():
@@ -64,7 +73,13 @@ def create_app(settings: Settings | None = None) -> Flask:
 
     @app.get("/api/demo")
     def demo():
-        return {"graph_id": "demo", "graph": DEMO.export()}
+        return {
+            "graph_id": "demo",
+            "graph": DEMO.export(),
+            "uses_groq": default == "groq",
+            "default_provider": default,
+            "models": {name: config.model for name, config in providers.items()},
+        }
 
     @app.post("/api/map")
     def analyze():
@@ -83,13 +98,17 @@ def create_app(settings: Settings | None = None) -> Flask:
     def ask():
         key = field("graph_id", 64)
         question = field("question", 1000)
+        provider = request.get_json().get("provider", default)
+        if not isinstance(provider, str) or provider not in providers:
+            raise BadRequest("That model is unavailable. Refresh the page and choose another.")
         graph = DEMO if key == "demo" else store.get(key)
         if graph is None:
             raise NotFound("Repository session expired. Map the repository again.")
         if not questions.acquire(blocking=False):
             raise ServiceUnavailable("Question queue full. Try again shortly.")
         try:
-            return graph_rag.ask(graph, question, settings)
+            result = graph_rag.ask(graph, question, providers[provider])
+            return {**result, "provider": provider, "model": providers[provider].model}
         finally:
             questions.release()
 

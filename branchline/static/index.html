@@ -56,6 +56,13 @@
       <aside>
         <small>GRAPH RAG</small>
         <h2>Ask the repository</h2>
+        <div class="model-panel">
+          <label for="provider">Answer model</label>
+          <select id="provider" disabled aria-describedby="model-note">
+            <option>Loading models…</option>
+          </select>
+          <p id="model-note" aria-live="polite"></p>
+        </div>
         <form id="ask">
           <input
             id="q"

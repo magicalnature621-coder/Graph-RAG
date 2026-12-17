@@ -1,6 +1,6 @@
 # Branchline · Graph-RAG
 
-Explore the file tree and dependencies of a public GitHub repository, then ask questions about the code. The graph, retrieval and optional model run locally. The demo works without a GitHub account or a model.
+Explore the file tree and dependencies of a public GitHub repository, then ask questions about the code. The graph and retrieval run locally. Choose Ollama or optional Groq generation. The demo works without a GitHub account or a model.
 
 ## Run on Windows
 
@@ -15,6 +15,12 @@ python -m venv .venv
 ```
 
 On Linux or macOS, use `python3 -m venv .venv` and replace the Python executable in the next two commands with `.venv/bin/python`.
+
+## Save a Groq key once
+
+In a terminal with the project's virtual environment active, run `python app.py --save-groq-key`. Enter only the key at the hidden prompt. This also replaces an outdated key. The launcher stores it as plain text in `%LOCALAPPDATA%\Branchline\.env` on Windows, outside the repository. Keep this file private. All local copies of Branchline for that user share it.
+
+With the saved key, `Start.cmd` or `python app.py` opens the app on port 8766. Use **Answer model** above the question box to choose Groq, Ollama or Graph only. Changing models keeps the current graph and question. Send the question again to compare answers. The browser remembers your choice for this site. Only the provider name is stored in the browser. Questions, graph facts and selected source excerpts go to Groq. `GROQ_API_KEY` overrides the saved value in Groq mode. `python app.py --ollama` uses local generation on port 8765 without reading the file. Remove the GROQ_API_KEY entry from the file to return to local generation by default.
 
 ## Try the graph
 
@@ -42,7 +48,7 @@ Send JSON with `Content-Type: application/json`. The original prototype's routes
 | GET | `/healthz` | — | Server availability |
 | GET | `/api/demo` | — | Demo graph and ID |
 | POST | `/api/map` | `{"url":"https://github.com/pallets/flask"}` | `graph_id` and `graph` with nodes, links and source |
-| POST | `/api/ask` | `{"graph_id":"demo","question":"What uses auth.ts?"}` | `answer`, `paths` and `mode` (generated, graph or no_match) |
+| POST | `/api/ask` | `{"graph_id":"demo","provider":"ollama","question":"What uses auth.ts?"}` | `answer`, `paths` and `mode` (generated, graph or no_match) |
 
 An expired or evicted graph ID returns HTTP 404. Remap the repository. The server accepts one import and two questions concurrently. Busy requests receive HTTP 503.
 

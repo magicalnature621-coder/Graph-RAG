@@ -265,18 +265,86 @@ async function request(route, body) {
         body: JSON.stringify(body),
       }
     : {};
-  const response = await fetch("/api/" + route, options);
+  let response;
+  try {
+    response = await fetch("/api/" + route, options);
+  } catch {
+    throw new Error(
+      "Can't reach Graph-RAG. Run Start.cmd in the project folder, keep the terminal open, then reload this page and map your repository again.",
+    );
+  }
+  if (!response.headers.get("content-type")?.includes("application/json")) {
+    throw new Error(
+      "Open the address printed by Start.cmd to connect to Graph-RAG.",
+    );
+  }
   const result = await response.json();
   if (!response.ok) throw new Error(result.error || "Request failed.");
   return result;
 }
+
+const selector = $("provider");
+const preference = "branchline.provider";
+const notes = {
+  groq: "Cloud · Groq receives your question and selected repository excerpts.",
+  ollama: "Local · Ollama answers on this computer.",
+  graph: "Local · Show graph evidence without using an LLM.",
+};
+
+function describeModel() {
+  put("model-note", notes[selector.value]);
+  $("model-note").classList.toggle("local", selector.value !== "groq");
+}
+
+function configureModels({ models, default_provider }) {
+  selector.replaceChildren();
+  for (const id of ["groq", "ollama", "graph"]) {
+    const name = models[id];
+    const label =
+      id === "graph"
+        ? "Graph only"
+        : (id === "groq" ? "Groq" : "Ollama") +
+          " · " +
+          (name || "Unavailable").replace(/^openai\//, "");
+    const option = new Option(label, id);
+    option.disabled = !Object.hasOwn(models, id);
+    selector.add(option);
+  }
+  let saved;
+  try {
+    saved = localStorage.getItem(preference);
+  } catch {
+    /* Storage may be disabled. */
+  }
+  selector.value = saved
+    ? Object.hasOwn(models, saved)
+      ? saved
+      : "graph"
+    : default_provider;
+  selector.disabled = false;
+  describeModel();
+}
+
+selector.onchange = () => {
+  ++version;
+  put("answer", "");
+  put("hits", "");
+  describeModel();
+  try {
+    localStorage.setItem(preference, selector.value);
+  } catch {
+    /* Tab only. */
+  }
+};
 
 async function loadGraph(url) {
   const submit = $("load").querySelector("button");
   submit.disabled = true;
   put("status", url ? "Mapping…" : "Loading demo…");
   try {
-    draw(await (url ? request("map", { url }) : request("demo")));
+    const result = await (url ? request("map", { url }) : request("demo"));
+    if (!url) configureModels(result);
+    draw(result);
     put("status", "");
   } catch (error) {
     put("status", error.message);
@@ -292,13 +360,19 @@ $("load").onsubmit = (event) => {
 
 $("ask").onsubmit = async (event) => {
   event.preventDefault();
-  if (!graphId) return;
+  if (!graphId || selector.disabled) return;
   const requestId = ++version;
-  put("answer", "Searching graph and checking the local model…");
+  put(
+    "answer",
+    selector.value === "graph"
+      ? "Searching graph…"
+      : "Asking " + selector.selectedOptions[0].text + "…",
+  );
   put("hits", "");
   try {
     const result = await request("ask", {
       graph_id: graphId,
+      provider: selector.value,
       question: $("q").value,
     });
     if (requestId !== version) return;

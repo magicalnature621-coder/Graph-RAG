@@ -23,8 +23,8 @@ def ask(graph: Graph, question: str, settings: Settings) -> dict:
         try:
             answer = generation.generate(question, evidence, settings)
             return {"mode": "generated", "paths": evidence.paths, "answer": answer}
-        except generation.ModelUnavailable:
-            reason = "Ollama unavailable"
+        except generation.ModelUnavailable as exc:
+            reason = str(exc) or "Ollama unavailable"
     else:
         reason = "Generation disabled"
 

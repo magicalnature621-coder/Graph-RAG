@@ -2,6 +2,7 @@ import io
 import json
 import unittest
 from unittest.mock import patch
+from urllib.error import HTTPError
 
 from branchline.api import create_app
 from branchline.config import Settings
@@ -15,6 +16,77 @@ class ApiTests(unittest.TestCase):
 
     def ask(self, question="What uses auth.ts?", key="demo"):
         return self.client.post("/api/ask", json={"graph_id": key, "question": question})
+
+    @patch("branchline.generation.build_opener")
+    def test_groq(self, opener):
+        settings = Settings(model="openai/gpt-oss-20b", groq_key="test-secret")
+        self.client = create_app(settings).test_client()
+        self.assertNotIn("test-secret", repr(settings))
+        opener.return_value.open.return_value = io.BytesIO(
+            b'{"choices":[{"message":{"content":"See src/main.ts"}}]}'
+        )
+        self.assertEqual(self.ask().json["answer"], "See src/main.ts")
+        request = opener.return_value.open.call_args.args[0]
+        self.assertEqual(request.get_header("User-agent"), "Branchline/1.0")
+        self.assertEqual(request.get_header("Authorization"), "Bearer test-secret")
+        self.assertTrue(self.client.get("/api/demo").json["uses_groq"])
+        opener.return_value.open.side_effect = TimeoutError()
+        self.assertIn("Groq unavailable", self.ask().json["answer"])
+
+    @patch("branchline.generation.build_opener")
+    def test_groq_access_errors(self, opener):
+        self.client = create_app(
+            Settings(model="openai/gpt-oss-20b", groq_key="dummy")
+        ).test_client()
+        for status, body, reason in [
+            (403, b"error code: 1010", "gateway"),
+            (403, b"private details", "permissions"),
+            (401, b"private details", "API key"),
+        ]:
+            with self.subTest(status=status, reason=reason):
+                opener.return_value.open.side_effect = HTTPError(
+                    "https://api.groq.com", status, "error", {}, io.BytesIO(body)
+                )
+                result = self.ask("what is this repo").json
+                self.assertEqual(result["mode"], "graph")
+                self.assertIn("Orbit session viewer", result["answer"])
+                self.assertIn(reason, result["answer"])
+                self.assertNotIn("private details", result["answer"])
+
+    @patch("branchline.generation.urlopen")
+    @patch("branchline.generation.build_opener")
+    def test_switch_models_on_same_graph(self, groq, ollama):
+        config = Settings(groq_key="test-secret", groq_model="cloud-test", model="local-test")
+        client = create_app(config).test_client()
+        demo = client.get("/api/demo").json
+        self.assertNotIn("test-secret", json.dumps(demo))
+        self.assertEqual(
+            demo["models"], {"groq": "cloud-test", "ollama": "local-test", "graph": ""}
+        )
+        body = {"graph_id": "demo", "question": "What uses auth.ts?"}
+        ollama.return_value = io.BytesIO(b'{"response": "local answer"}')
+        result = client.post("/api/ask", json={**body, "provider": "ollama"}).json
+        self.assertEqual(result["answer"], "local answer")
+        self.assertEqual(json.loads(ollama.call_args.args[0].data)["model"], "local-test")
+        self.assertIsNone(ollama.call_args.args[0].get_header("Authorization"))
+        groq.assert_not_called()
+        groq.return_value.open.return_value = io.BytesIO(
+            b'{"choices":[{"message":{"content":"cloud answer"}}]}'
+        )
+        result = client.post("/api/ask", json={**body, "provider": "groq"}).json
+        self.assertEqual(result["answer"], "cloud answer")
+        self.assertEqual(
+            json.loads(groq.return_value.open.call_args.args[0].data)["model"], "cloud-test"
+        )
+        self.assertEqual(
+            client.post("/api/ask", json={**body, "provider": "graph"}).json["mode"], "graph"
+        )
+        ollama.assert_called_once()
+        groq.assert_called_once()
+        for provider in ("bad", None, [], "groq"):
+            self.assertEqual(
+                self.client.post("/api/ask", json={**body, "provider": provider}).status_code, 400
+            )
 
     def test_routes(self):
         for path in ("/", "/static/app.js", "/static/style.css", "/healthz", "/api/demo"):

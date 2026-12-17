@@ -85,6 +85,18 @@ class GraphTests(unittest.TestCase):
         )
         self.assertEqual(len(graph.links), 2)
 
+    def test_repository_overview(self):
+        result = retrieve(DEMO, "what is this repo")
+        self.assertEqual(result.paths[0], "README.md")
+        self.assertIn("Orbit session viewer", result.summary)
+        self.assertIn("src/main.ts", result.paths)
+
+    def test_overview_without_docs(self):
+        graph = build_graph("user/sample", {"main.py": "import helper", "helper.py": ""})
+        result = retrieve(graph, "What does this repository do?")
+        self.assertIn("user/sample", result.summary)
+        self.assertIn("main.py L1 → helper.py", result.summary)
+
     def test_ranking_and_neighborhood(self):
         result = retrieve(DEMO, "What uses auth.ts?")
         self.assertEqual(result.paths[0], "src/auth.ts")
