@@ -1,0 +1,7 @@
+*
+!app.py
+!requirements.txt
+!branchline/
+!branchline/**
+**/__pycache__/
+**/*.pyc

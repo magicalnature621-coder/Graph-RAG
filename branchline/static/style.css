@@ -1,0 +1,169 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #0c1118;
+  color: #e5edf7;
+  font:
+    14px Segoe UI,
+    sans-serif;
+}
+header,
+nav,
+form,
+footer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+header,
+nav,
+aside,
+footer {
+  background: #111923;
+  padding: 16px 22px;
+  border: 1px solid #233040;
+}
+header {
+  gap: 30px;
+}
+b {
+  font-size: 20px;
+  letter-spacing: -0.6px;
+}
+strong,
+small {
+  color: #68e5c0;
+}
+form {
+  flex: 1;
+}
+input,
+button {
+  background: #1c2938;
+  border: 1px solid #304052;
+  border-radius: 8px;
+  color: inherit;
+  padding: 10px;
+  font: inherit;
+  min-width: 0;
+}
+input {
+  flex: 1;
+  background: #0a1018;
+}
+button {
+  cursor: pointer;
+}
+button:hover {
+  border-color: #68e5c0;
+}
+form button {
+  background: #68e5c0;
+  color: #102721;
+  font-weight: bold;
+}
+main {
+  display: grid;
+  grid-template-columns: 1fr 320px;
+  height: calc(100vh - 75px);
+}
+section {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+nav {
+  flex-wrap: wrap;
+}
+nav input {
+  max-width: 220px;
+  margin-left: auto;
+}
+article {
+  position: relative;
+  flex: 1;
+  background: radial-gradient(#233041 1px, transparent 1px) 0 0/20px 20px;
+}
+svg {
+  width: 100%;
+  height: 100%;
+  position: absolute;
+  touch-action: none;
+  cursor: grab;
+}
+g[data-i] {
+  cursor: pointer;
+}
+g[data-i]:hover rect {
+  stroke: white;
+}
+aside {
+  overflow: auto;
+  overflow-wrap: anywhere;
+}
+pre {
+  white-space: pre-wrap;
+  color: #bacadd;
+  max-height: 260px;
+  overflow: auto;
+  background: #0b1119;
+  padding: 10px;
+  line-height: 1.6;
+}
+aside button {
+  display: block;
+  width: 100%;
+  text-align: left;
+  margin: 5px 0;
+}
+footer {
+  color: #adbed2;
+  font-size: 12px;
+  flex-wrap: wrap;
+}
+label {
+  color: #c19bff;
+}
+#status {
+  color: #ffbf83;
+}
+#answer {
+  white-space: pre-wrap;
+  line-height: 1.55;
+}
+hr {
+  border: 1px solid #263443;
+  margin: 24px 0;
+}
+@media (max-width: 800px) {
+  main {
+    display: block;
+  }
+  header {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  form {
+    flex-basis: 100%;
+  }
+  article {
+    height: 60vh;
+  }
+}
+.file {
+  color: #84beff;
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: wait;
+}
+aside form button {
+  width: auto;
+}
+@media (min-width: 801px) {
+  section {
+    min-height: 0;
+  }
+}

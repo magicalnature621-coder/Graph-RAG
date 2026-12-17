@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Branchline · Graph RAG</title>
+    <link rel="stylesheet" href="/static/style.css" />
+  </head>
+  <body>
+    <header>
+      <b><strong>⑂</strong> Branchline</b>
+      <form id="load">
+        <input
+          id="url"
+          aria-label="Repository URL"
+          required
+          maxlength="512"
+          placeholder="https://github.com/owner/repository"
+        /><button>Map repository →</button>
+      </form>
+    </header>
+    <main>
+      <section>
+        <nav>
+          <strong id="repo"></strong><span id="status" role="status"></span
+          ><input id="search" placeholder="Find path · Enter" /><button
+            id="minus"
+          >
+            −</button
+          ><button id="plus">+</button><button id="fit">Fit</button>
+        </nav>
+        <article>
+          <svg id="map">
+            <defs>
+              <marker
+                id="arrow"
+                viewBox="0 0 10 10"
+                refX="9"
+                refY="5"
+                markerWidth="6"
+                markerHeight="6"
+                orient="auto"
+              >
+                <path d="M0 0L10 5L0 10" fill="#b48aff" />
+              </marker>
+            </defs>
+            <g id="view"></g>
+          </svg>
+        </article>
+        <footer>
+          <strong>■ Folder</strong> <span class="file">● File</span> ─ Contains
+          <label><input id="deps" type="checkbox" checked /> ⇢ References</label
+          ><span id="count"></span><button id="save">Export JSON</button>
+        </footer>
+      </section>
+      <aside>
+        <small>GRAPH RAG</small>
+        <h2>Ask the repository</h2>
+        <form id="ask">
+          <input
+            id="q"
+            maxlength="1000"
+            aria-label="Question"
+            required
+            placeholder="What uses auth.ts?"
+          /><button aria-label="Ask">↑</button>
+        </form>
+        <p id="answer" aria-live="polite"></p>
+        <div id="hits"></div>
+        <hr />
+        <small>INSPECTOR</small>
+        <h3 id="title"></h3>
+        <div id="related"></div>
+        <pre id="code"></pre>
+      </aside>
+    </main>
+    <script type="module" src="/static/app.js"></script>
+  </body>
+</html>
