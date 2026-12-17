@@ -17,7 +17,6 @@ def fallback(evidence, error=None):
         "paths": evidence.paths,
         "facts": evidence.summary,
         "warning": reason if error else "",
-        "key_rejected": isinstance(error, generation.KeyRejected),
         "answer": f"{evidence.summary}\n\nGraph results only · {reason}",
     }
 

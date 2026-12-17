@@ -8,7 +8,7 @@ from unittest import TestCase
 from unittest.mock import patch
 
 import app
-from branchline.groq_env import read_key, save_key
+from branchline.groq_env import env_path, read_key, save_key
 
 
 class KeyTests(TestCase):
@@ -17,6 +17,11 @@ class KeyTests(TestCase):
         self.addCleanup(temp.cleanup)
         self.path = Path(temp.name) / "Branchline" / ".env"
         self.fake = "gsk_" + "example" * 5
+
+    def test_location_and_ignore_rules(self):
+        location = env_path()
+        self.assertEqual(location, Path(app.__file__).resolve().with_name(".env"))
+        self.assertIn(".env", location.with_name(".gitignore").read_text().splitlines())
 
     def test_save_and_update(self):
         self.path.parent.mkdir()

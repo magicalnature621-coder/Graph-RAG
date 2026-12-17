@@ -1,6 +1,5 @@
 import { showResult, readStream } from "./answers.js";
-let canUpdateKey = false,
-  activeQuestion;
+let activeQuestion;
 const localCache = new Map();
 
 const $ = (id) => document.getElementById(id),
@@ -302,15 +301,11 @@ const notes = {
 };
 
 function describeModel() {
-  $("credentials").hidden = selector.value !== "groq" || !canUpdateKey;
-  $("new-key").value = "";
-  put("key-status", "");
   put("model-note", notes[selector.value]);
   $("model-note").classList.toggle("local", selector.value !== "groq");
 }
 
-function configureModels({ models, default_provider, can_update_key }) {
-  canUpdateKey = can_update_key;
+function configureModels({ models, default_provider }) {
   selector.replaceChildren();
   for (const id of ["groq", "ollama", "graph"]) {
     const name = models[id];
@@ -338,29 +333,6 @@ function configureModels({ models, default_provider, can_update_key }) {
   selector.disabled = false;
   describeModel();
 }
-
-$("key-form").onsubmit = async (event) => {
-  event.preventDefault();
-  const input = $("new-key"),
-    submit = event.target.querySelector("button");
-  submit.disabled = true;
-  put("key-status", "Checking access with Groq…");
-  try {
-    const saving = request("groq-key", { key: input.value.trim() });
-    input.value = "";
-    await saving;
-    $("credentials").open = false;
-    if (selector.value === "groq") {
-      put("answer", "");
-      put("hits", "");
-      put("key-status", "Key verified and saved. Send your question again.");
-    }
-  } catch (error) {
-    if (selector.value === "groq") put("key-status", error.message);
-  } finally {
-    submit.disabled = false;
-  }
-};
 
 selector.onchange = () => {
   activeQuestion?.abort();
@@ -404,7 +376,6 @@ $("ask").onsubmit = async (event) => {
   const requestId = ++version;
   const provider = selector.value,
     question = $("q").value.trim();
-  put("key-status", "");
   put(
     "answer",
     selector.value === "graph"
@@ -440,10 +411,6 @@ $("ask").onsubmit = async (event) => {
       localCache.set(question, result);
     }
     showResult($("answer"), result);
-    if (result.key_rejected && canUpdateKey) {
-      $("credentials").open = true;
-      $("credentials").scrollIntoView({ block: "nearest" });
-    }
     if (result.paths.length) {
       const title = document.createElement("small");
       title.textContent = "RELATED FILES";

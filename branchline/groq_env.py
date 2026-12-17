@@ -1,4 +1,4 @@
-"""Per-user Groq configuration shared by local Branchline checkouts."""
+"""Read and update the Git-ignored .env beside this project’s app.py."""
 
 import os
 from pathlib import Path
@@ -6,8 +6,7 @@ from tempfile import NamedTemporaryFile
 
 
 def env_path() -> Path:
-    base = os.getenv("LOCALAPPDATA") or os.getenv("XDG_CONFIG_HOME")
-    return (Path(base) if base else Path.home() / ".config") / "Branchline" / ".env"
+    return Path(__file__).resolve().parents[1] / ".env"
 
 
 def read_key(path: Path) -> str:

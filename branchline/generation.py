@@ -151,7 +151,7 @@ def generate_groq(prompt: str, settings: Settings) -> str:
         with exc:
             if exc.code == 401:
                 raise KeyRejected(
-                    "Groq rejected the API key. Update it to resume cloud answers."
+                    "Groq rejected the API key. Check GROQ_API_KEY in the project .env or terminal environment, then restart the app."
                 ) from exc
             if exc.code == 403:
                 try:

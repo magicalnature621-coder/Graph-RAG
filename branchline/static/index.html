@@ -62,32 +62,6 @@
             <option>Loading models…</option>
           </select>
           <p id="model-note" aria-live="polite"></p>
-          <details id="credentials" hidden>
-            <summary>Update Groq key</summary>
-            <p>
-              Paste a key from
-              <a
-                target="_blank"
-                rel="noopener noreferrer"
-                href="https://console.groq.com/keys"
-                >Groq Console</a
-              >. The app verifies the key with Groq and saves it in your local
-              .env file.
-            </p>
-            <form id="key-form" autocomplete="off">
-              <input
-                type="password"
-                id="new-key"
-                autocomplete="new-password"
-                aria-label="New Groq API key"
-                placeholder="gsk_…"
-                maxlength="256"
-                required
-              />
-              <button>Verify &amp; save</button>
-            </form>
-          </details>
-          <div id="key-status" role="status"></div>
         </div>
         <form id="ask">
           <input

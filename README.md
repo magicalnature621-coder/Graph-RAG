@@ -16,15 +16,15 @@ python -m venv .venv
 
 On Linux or macOS, use `python3 -m venv .venv` and replace the Python executable in the next two commands with `.venv/bin/python`.
 
-## Save a Groq key once
+## Configure Groq in VS Code
 
-In a terminal with the project's virtual environment active, run `python app.py --save-groq-key`. Enter only the key at the hidden prompt. This also replaces an outdated key. The launcher stores it as plain text in `%LOCALAPPDATA%\Branchline\.env` on Windows, outside the repository. Keep this file private. All local copies of Branchline for that user share it.
+1. Open the project folder and open `.env` beside `app.py`. If it is missing, copy `.env.example` to `.env`.
+2. Set `GROQ_API_KEY` to a key from [Groq Console](https://console.groq.com/keys), save the file and restart the app. Keep the value private. The file is plain text and excluded from Git and the Docker build.
+3. Start with `Start.cmd` on Windows. With a key, open http://127.0.0.1:8766 and choose Groq, Ollama or Graph only under **Answer model**. Without a key the default port is 8765. Questions and selected repository excerpts go to Groq only when using that provider.
 
-With the saved key, `Start.cmd` or `python app.py` opens the app on port 8766. Use **Answer model** above the question box to choose Groq, Ollama or Graph only. Changing models keeps the current graph and question. Send the question again to compare answers. The browser remembers your choice for this site. Only the provider name is stored in the browser. Questions, graph facts and selected source excerpts go to Groq. `GROQ_API_KEY` overrides the saved value in Groq mode. `python app.py --ollama` uses local generation on port 8765 without reading the file. Remove the GROQ_API_KEY entry from the file to return to local generation by default.
+The backend reads the project file at startup. A nonempty terminal environment variable named `GROQ_API_KEY` takes precedence. Use `python app.py --ollama` for local-only mode. If you prefer hidden input, run `python app.py --save-groq-key` in the VS Code terminal to verify a key and write it to this project's file. The website cannot change your key.
 
 ### Troubleshooting answers
-
-If Groq rejects the saved key, select **Groq → Update Groq key**, enter a valid key from [Groq Console](https://console.groq.com/keys) and choose **Verify & save**. The app checks the read-only model list before writing to the local file. Send your question again. This form appears for locally managed keys on loopback. Environment-provided keys must be updated through the environment.
 
 Ollama streams partial text to the browser. The local prompt includes at most three short excerpts and the model stays warm for 20 minutes. Rapid repeats of a successful Ollama question use a per-tab cache of up to 24 answers, cleared when you reload or map another repository. Graph evidence remains available if a provider fails.
 

@@ -54,7 +54,7 @@ def main():
         print("Saved. Future launches will read the key automatically.")
         if args.save_groq_key:
             return
-    if args.groq or saved:
+    if not args.ollama and (args.groq or saved or os.getenv("GROQ_API_KEY", "").strip()):
         print(
             "Choose a model in the sidebar. Groq sends questions and selected code excerpts to the cloud."
         )
@@ -64,7 +64,6 @@ def main():
         settings = replace(
             settings,
             groq_key=key,
-            manage_groq_key=not os.getenv("GROQ_API_KEY", "").strip(),
             port=int(os.getenv("GROQ_APP_PORT", "8766")),
             host="127.0.0.1",
         )

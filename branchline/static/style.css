@@ -202,7 +202,6 @@ aside form button {
     min-height: 0;
   }
 }
-#credentials,
 #answer details {
   border: 1px solid #304052;
   background: #0e161f;
@@ -210,22 +209,9 @@ aside form button {
   border-radius: 9px;
   font-size: 13px;
 }
-#credentials {
-  margin-top: 10px;
-}
-#credentials p {
-  color: #b9cadc;
-  line-height: 1.5;
-}
-#credentials a,
 summary {
   color: #80ddc3;
   cursor: pointer;
-}
-#key-status:not(:empty) {
-  margin: 10px 0;
-  font-size: 13px;
-  color: #ffce99;
 }
 #answer {
   font-size: 15px;
