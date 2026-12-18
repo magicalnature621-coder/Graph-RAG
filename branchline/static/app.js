@@ -1,3 +1,4 @@
+import { initAccounts } from "./accounts.js";
 import { request } from "./transport.js";
 import { showResult } from "./answers.js";
 import { drawNeighborhood } from "./neighborhood.js";
@@ -382,6 +383,21 @@ $("save").onclick = async () => {
   }
 };
 
+const accounts = initAccounts(
+  () => {
+    activeQuestion?.abort();
+    ++version;
+    localCache.clear();
+    $("q").value = "";
+    put("answer", "");
+    put("hits", "");
+  },
+  (repo) => {
+    const url = repo === "Demo / orbit" ? "" : "https://github.com/" + repo;
+    $("url").value = url;
+    loadGraph(url);
+  },
+);
 const selector = $("provider");
 const preference = "branchline.provider";
 const notes = {
@@ -477,6 +493,7 @@ $("ask").onsubmit = async (event) => {
   activeQuestion?.abort();
   activeQuestion = new AbortController();
   const requestId = ++version;
+  const owner = accounts.userId();
   const provider = selector.value,
     question = $("q").value.trim();
   put(
@@ -514,6 +531,7 @@ $("ask").onsubmit = async (event) => {
       localCache.set(question, result);
     }
     showResult($("answer"), result);
+    accounts.save(owner, data.repo, question, result, provider);
     if (result.paths.length) {
       const title = document.createElement("small");
       title.textContent = "RELATED FILES";

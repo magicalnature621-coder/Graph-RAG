@@ -18,7 +18,50 @@
           placeholder="https://github.com/owner/repository"
         /><button>Map repository →</button>
       </form>
+      <div id="account" hidden>
+        <button id="signin">Log in</button>
+        <button id="signup">Sign up</button>
+        <button id="history" hidden>Chat history</button>
+        <button id="signout" hidden>Log out</button>
+      </div>
     </header>
+    <dialog id="account-dialog" aria-labelledby="account-title">
+      <button class="close" aria-label="Close" type="button">×</button>
+      <small>BRANCHLINE</small>
+      <h2 id="account-title">Log in</h2>
+      <form id="credentials">
+        <label
+          >Email<input
+            id="email"
+            type="email"
+            required
+            autocomplete="email"
+            maxlength="254"
+        /></label>
+        <label
+          >Password<input
+            id="password"
+            type="password"
+            required
+            autocomplete="current-password"
+            maxlength="128"
+        /></label>
+        <p id="auth-copy"></p>
+        <button id="auth-submit">Log in</button>
+      </form>
+      <p role="status" id="auth-message"></p>
+      <button id="auth-switch"></button>
+      <button id="guest">Continue as guest</button>
+    </dialog>
+    <dialog id="history-dialog" aria-labelledby="history-title">
+      <button class="close" aria-label="Close" type="button">×</button>
+      <small>YOUR ACCOUNT</small>
+      <h2 id="history-title">Chat history</h2>
+      <p id="history-user"></p>
+      <p role="status" id="history-message"></p>
+      <div id="entries"></div>
+      <button id="history-more" hidden>Load earlier chats</button>
+    </dialog>
     <main>
       <section>
         <nav>
@@ -79,6 +122,7 @@
             placeholder="What uses auth.ts?"
           /><button aria-label="Ask">↑</button>
         </form>
+        <p id="saved-status" role="status" hidden></p>
         <div id="answer" aria-live="polite"></div>
         <div id="hits"></div>
         <hr />

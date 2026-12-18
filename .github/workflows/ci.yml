@@ -25,6 +25,23 @@ jobs:
       - run: node --check branchline/static/app.js
       - run: python -m hosted.build
       - run: node --test tests/*.test.mjs
+  accounts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: accounts
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "24"
+      - run: npm ci --ignore-scripts
+      - run: npm run build
+      - run: git diff --exit-code -- ../branchline/static/supabase-auth.js
+      - run: npm test
   container:
     runs-on: ubuntu-latest
     timeout-minutes: 10

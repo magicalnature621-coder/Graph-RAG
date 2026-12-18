@@ -22,7 +22,7 @@ const headers = {
   "X-Content-Type-Options": "nosniff",
   "Referrer-Policy": "no-referrer",
   "Content-Security-Policy":
-    "default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; object-src 'none'; base-uri 'none'; form-action 'self'",
+    "default-src 'self'; connect-src 'self' https://*.supabase.co; script-src 'self' 'wasm-unsafe-eval'; object-src 'none'; base-uri 'none'; form-action 'self'",
 };
 const json = (data, status = 200) => Response.json(data, { status, headers });
 const fail = (error, status = 400) => json({ error }, status);

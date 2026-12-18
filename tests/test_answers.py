@@ -49,4 +49,10 @@ class AnswerTests(unittest.TestCase):
         self.assertEqual(self.client.get("/.env").status_code, 404)
         self.assertNotIn("prior", self.client.get("/api/demo").text)
         with self.client.get("/") as response:
-            self.assertNotIn("password", response.text)
+            self.assertNotIn("prior", response.text)
+            self.assertNotIn("GROQ_API_KEY", response.text)
+            # Only the account form can collect a password.
+            before, _, form = response.text.partition('<form id="credentials">')
+            fields, _, after = form.partition("</form>")
+            self.assertEqual(fields.count('type="password"'), 1)
+            self.assertNotIn('type="password"', before + after)

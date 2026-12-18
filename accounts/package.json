@@ -1,0 +1,16 @@
+{
+  "name": "branchline-browser-auth",
+  "private": true,
+  "scripts": {
+    "test": "node --test *.test.mjs",
+    "build": "esbuild client.js --bundle --minify --format=esm --platform=browser --legal-comments=inline --outfile=../branchline/static/supabase-auth.js"
+  },
+  "dependencies": {
+    "@supabase/auth-js": "2.120.1",
+    "esbuild": "0.28.2"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "0.6.3",
+    "jsdom": "26.1.0"
+  }
+}

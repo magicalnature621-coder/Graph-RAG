@@ -339,3 +339,119 @@ g[data-i]:focus-visible rect {
     margin-left: auto;
   }
 }
+
+#account:not([hidden]) {
+  display: flex;
+  gap: 8px;
+  margin-left: auto;
+}
+#signup,
+#history {
+  color: #68e5c0;
+}
+#saved-status {
+  font-size: 13px;
+  color: #adbed2;
+  margin: 10px 0;
+}
+dialog {
+  background: #111923;
+  border: 1px solid #354961;
+  color: #e5edf7;
+  width: min(410px, 94vw);
+  padding: 26px;
+  border-radius: 16px;
+  box-shadow: 0 25px 75px #0007;
+  overflow-wrap: anywhere;
+}
+dialog::backdrop {
+  background: #050a11bf;
+}
+dialog h2 {
+  margin: 8px 0 18px;
+}
+dialog .close {
+  float: right;
+  font-size: 22px;
+  padding: 2px 10px;
+}
+#credentials {
+  display: grid;
+  gap: 14px;
+}
+#credentials label {
+  color: #dce6f3;
+}
+#credentials input {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+}
+dialog p {
+  color: #adbed2;
+  line-height: 1.5;
+  margin: 8px 0;
+}
+#auth-message {
+  color: #ffbf83;
+}
+#auth-switch,
+#guest {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+}
+#guest {
+  background: none;
+  border: 0;
+  color: #aebfd0;
+}
+#history-dialog {
+  width: min(640px, 94vw);
+  max-height: 85vh;
+}
+#entries details {
+  border-top: 1px solid #304052;
+  padding: 15px 0;
+  line-height: 1.55;
+}
+#entries summary {
+  font-size: 16px;
+  color: #e5edf7;
+  font-weight: 600;
+}
+#entries small {
+  display: block;
+  font-size: 13px;
+  margin: 2px 0 6px;
+  font-weight: 400;
+}
+#entries button {
+  margin: 10px 8px 0 0;
+}
+#entries button:last-child {
+  color: #ffb7a4;
+}
+@media (max-width: 800px) {
+  header #load {
+    order: 2;
+  }
+  #account button {
+    padding: 8px;
+  }
+}
+
+#entries h3 {
+  color: #68e5c0;
+  font-size: 16px;
+  margin: 22px 0 8px;
+}
+@media (min-width: 801px) and (max-width: 1000px) {
+  header {
+    gap: 12px;
+    padding-inline: 12px;
+  }
+  #load {
+    min-width: 0;
+  }
+}

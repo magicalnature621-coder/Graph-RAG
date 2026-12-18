@@ -17,7 +17,15 @@ def build():
         "/static/transport.js": (HOST / "transport.js").read_text(encoding="utf8"),
         "/static/engine.js": (HOST / "engine.js").read_text(encoding="utf8"),
     }
-    for name in ("style.css", "app.js", "answers.js", "neighborhood.js"):
+    for name in (
+        "style.css",
+        "app.js",
+        "answers.js",
+        "neighborhood.js",
+        "accounts.js",
+        "account-config.js",
+        "supabase-auth.js",
+    ):
         assets["/static/" + name] = (APP / "static" / name).read_text(encoding="utf8")
     # Only package source files used by the Python graph engine. Never copy a working tree or .env.
     modules = {

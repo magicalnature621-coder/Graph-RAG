@@ -12,6 +12,14 @@ Anyone with the URL can map a public repository and ask questions without signin
 
 Each tab uses the same Python graph engine as the desktop app via Pyodide. Reloading clears the graph. A large project requires sufficient browser memory. Ollama runs only in the desktop version.
 
+## Guest access and saved answers
+
+Guests can map repositories and ask questions immediately. With Supabase configured, use **Sign up** or **Log in** to start saving subsequent questions and answers. Open **Chat history** to revisit an answer, reopen its repository at the current revision, or delete a saved entry. Chats include the repository name, provider and time. Answers can include source excerpts. The graph itself stays in the tab. Logging out clears the displayed question and answer.
+
+For a new installation, create a Supabase project and apply [the database migration](accounts/001_history.sql) once. Enable email and password signup in Supabase Auth, set the Site URL to the deployment URL and configure custom SMTP for public email confirmation. Add the project HTTPS URL and its **publishable** key to [account-config.js](branchline/static/account-config.js). Never put an administrative key, database password or Groq key in this file. Missing settings leave the application in guest mode.
+
+The browser uses the pinned Supabase Auth client. The database derives ownership from the authenticated session and uses row-level policies for reads, writes and deletes. To rebuild the bundled client and run the account tests, run `npm ci --ignore-scripts`, `npm run build` and `npm test` inside `accounts/` with Node 24 or newer. Tests use PGlite and simulated Auth responses.
+
 ## Run on Windows
 
 Install Python 3.10 or newer. Double-click **Start.cmd** in the repository root. The launcher creates a virtual environment, installs pinned dependencies and opens [Branchline](http://127.0.0.1:8765). Keep the terminal open. Press Ctrl+C to stop.
