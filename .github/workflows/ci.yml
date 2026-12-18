@@ -23,6 +23,7 @@ jobs:
       - run: ruff format --check .
       - run: python -m unittest discover -v
       - run: node --check branchline/static/app.js
+      - run: node --test tests/neighborhood.test.mjs
   container:
     runs-on: ubuntu-latest
     timeout-minutes: 10

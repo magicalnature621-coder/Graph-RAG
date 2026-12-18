@@ -36,7 +36,7 @@ class ImportTests(unittest.TestCase):
         data = archive(
             {"a.py": "abc", "b.py": "def", "empty/": "", "img.bin": b"\0", "zero.py": b"\0"}
         )
-        with patch.object(ingestion, "MAX_INDEX_BYTES", 4):
+        with patch.object(ingestion, "MAX_SCAN_BYTES", 4):
             files = ingestion.read_files(data)
         self.assertEqual(
             files, {"a.py": "abc", "b.py": None, "empty/": None, "img.bin": None, "zero.py": None}

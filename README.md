@@ -33,6 +33,7 @@ Ollama streams partial text to the browser. The local prompt includes at most th
 1. Ask **What uses auth.ts?** in the Orbit demo. Select a matching file to see its incoming and outgoing references.
 2. Paste `https://github.com/pallets/flask` and select **Map repository**. Search for `app.py` and press Enter.
 3. Drag to pan, scroll to zoom, and click a node to read its source. Purple arrows point from an importing file to its dependency. The JSON export includes indexed source code.
+4. For large projects such as `https://github.com/librecorsa/librecorsa`, open a folder to see its contents or a file to see its incoming and outgoing references. Use the page arrows to browse 16 items at a time. **Up** opens the parent folder and **Root** returns to the top. Search covers the whole tree. Try `src/types/f1.ts` and press Enter.
 
 For generated answers, install Ollama, run `ollama pull llama3.2` and keep Ollama running locally. If generation fails, the app returns graph facts and paths. Check generated claims against the cited source lines.
 
@@ -40,7 +41,7 @@ For generated answers, install Ollama, run `ollama pull llama3.2` and keep Ollam
 
 Start with [branchline/graph_rag.py](branchline/graph_rag.py). It coordinates two operations.
 
-- **Index a repository.** [ingestion.py](branchline/ingestion.py) validates the URL and reads the default branch ZIP in memory. [graph.py](branchline/graph.py) builds the parent/child and incoming/outgoing indexes. [store.py](branchline/store.py) keeps a bounded, expiring set of snapshots with distinct IDs so tabs can query different repositories.
+- **Index a repository.** [ingestion.py](branchline/ingestion.py) validates the URL and reads the default branch ZIP. Archives over 4 MiB use temporary storage that is released after import. [graph.py](branchline/graph.py) builds the parent/child and incoming/outgoing indexes. [store.py](branchline/store.py) keeps a bounded, expiring set of snapshots with distinct IDs so tabs can query different repositories.
 - **Answer a question.** [retrieval.py](branchline/retrieval.py) assigns 10 points per path match or 1 per source-only match. It expands the top result by one hop, gathers up to 12 reference facts and selects up to eight paths for context. [generation.py](branchline/generation.py) submits those facts and numbered excerpts to local Ollama. An unmatched question skips the model.
 
 [app.py](app.py) starts Waitress. [api.py](branchline/api.py) handles JSON validation, origin checks, request limits and errors. [static/](branchline/static/) contains HTML, CSS and JavaScript for rendering, navigation and requests. The browser sends a graph ID and question. Python builds the prompt.
@@ -53,7 +54,9 @@ Send JSON with `Content-Type: application/json`. The original prototype's routes
 | --- | --- | --- | --- |
 | GET | `/healthz` | — | Server availability |
 | GET | `/api/demo` | — | Demo graph and ID |
-| POST | `/api/map` | `{"url":"https://github.com/pallets/flask"}` | `graph_id` and `graph` with nodes, links and source |
+| POST | `/api/map` | `{"url":"https://github.com/pallets/flask"}` | `graph_id` and `graph` with all nodes and links. Large graphs list `indexed` paths instead of embedding source |
+| POST | `/api/preview` | `{"graph_id":"demo","path":"README.md"}` | Source preview and a `partial` flag |
+| POST | `/api/export` | `{"graph_id":"demo"}` | JSON download with nodes, edges and indexed source |
 | POST | `/api/ask` | `{"graph_id":"demo","provider":"ollama","question":"What uses auth.ts?"}` | `answer`, `paths` and `mode` (generated, graph or no_match) |
 
 An expired or evicted graph ID returns HTTP 404. Remap the repository. The server accepts one import and two questions concurrently. Busy requests receive HTTP 503.
@@ -83,8 +86,8 @@ docker run --rm -p 127.0.0.1:8765:8765 branchline
 ## Scope and limits
 
 - Use trusted public repositories. The importer reads the archive without checking out or running project code. GitHub archives may omit submodule contents and export-ignored files.
-- Limits are 100 MiB compressed, 20,000 archive entries, 100 path components and 100,000 dependency edges. The tree retains unsupported files. Text indexing stops at 500 KB per file and 32 MB total. The preview displays the first 10,000 characters. Large SVG graphs may render slowly.
-- Python imports use the AST. Relative JavaScript, TypeScript, HTML, CSS and C/C++ references use pattern matching. Aliases, dynamic loading and runtime calls may be missed. Edges show the earliest detected source line.
+- Limits are 100 MiB compressed, 20,000 archive entries, 100 path components and 100,000 dependency edges. The tree retains unsupported files. The importer scans up to 64 MB of text, skipping files over 500 KB. It resolves references before trimming larger files to keep up to 32 MB of source for questions and export. The export lists any shortened paths under `truncated`. Previews show up to 10,000 characters. Above 150 nodes or 500 references, the graph displays one folder or file at a time.
+- Python imports use the AST. Relative JavaScript, TypeScript, HTML, CSS and C/C++ references use pattern matching. The importer recognizes an explicit `@/*` mapping in a root `tsconfig.json` or `jsconfig.json` written in strict JSON. Other aliases, dynamic loading and runtime calls may be missed. Edges show the earliest detected source line.
 - Retrieval uses keywords and one-hop traversal. It has no embedding index. Try a specific path or identifier when a conceptual question misses.
 
 ## Development
@@ -98,6 +101,7 @@ ruff check .
 ruff format --check .
 python -m unittest discover -v
 node --check branchline/static/app.js
+node --test tests/neighborhood.test.mjs
 ```
 
 The [CI workflow](.github/workflows/ci.yml) runs checks on Python 3.10 and 3.13 and tests the container health endpoint.

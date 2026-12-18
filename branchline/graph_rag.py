@@ -7,7 +7,18 @@ from .graph import Graph, build_graph
 
 def index_repository(url: str) -> Graph:
     repo, files = ingestion.download(url)
-    return build_graph(repo, files)
+    graph = build_graph(repo, files)
+    # Resolve imports against whole files before limiting stored source. Divide
+    # remaining space across larger files so the end of the tree stays searchable.
+    remaining = ingestion.MAX_INDEX_BYTES
+    sizes = sorted((len(text.encode()), p) for p, text in graph.source.items())
+    for i, (size, p) in enumerate(sizes):
+        share = remaining // (len(sizes) - i)
+        if size > share:
+            graph.source[p] = graph.source[p].encode()[:share].decode(errors="ignore")
+            graph.truncated.add(p)
+        remaining -= min(size, share)
+    return graph
 
 
 def fallback(evidence, error=None):

@@ -1,4 +1,10 @@
 import { showResult, readStream } from "./answers.js";
+import { drawNeighborhood } from "./neighborhood.js";
+let focused = false,
+  currentPath = "",
+  page = 0,
+  indexed = new Set(),
+  previewVersion = 0;
 let activeQuestion;
 const localCache = new Map();
 
@@ -50,39 +56,124 @@ function button(box, text, p) {
   b.onclick = () => select(p, true);
   $(box).append(b);
 }
+function navigate() {
+  v.replaceChildren();
+  const view = drawNeighborhood({
+    nodes: N,
+    repo: data.repo,
+    path: currentPath,
+    page,
+    element,
+    select,
+    showLinks: $("deps").checked,
+  });
+  W = view.width;
+  H = view.height;
+  put("here", currentPath || data.repo);
+  $("here").title = currentPath || data.repo;
+  $("root").disabled = $("up").disabled = !currentPath;
+  $("prev").disabled = view.start === 0;
+  $("next").disabled = view.end === view.total;
+  put(
+    "range",
+    view.total ? view.start + 1 + "–" + view.end + " of " + view.total : "0",
+  );
+  fit();
+}
+$("root").onclick = () => select("");
+$("up").onclick = () => select(N.get(currentPath).parent);
+$("prev").onclick = () => {
+  page--;
+  navigate();
+};
+$("next").onclick = () => {
+  page++;
+  navigate();
+};
+
+async function preview(path, node) {
+  const id = ++previewVersion;
+  if (node.dir)
+    return put(
+      "code",
+      node.children.length === 1
+        ? "1 direct entry"
+        : node.children.length + " direct entries",
+    );
+  if (!indexed.has(path)) return put("code", "Source not indexed");
+  let text = data.source[path],
+    partial = false;
+  if (data.indexed) {
+    put("code", "Loading source…");
+    try {
+      const result = await request("preview", { graph_id: graphId, path });
+      if (id !== previewVersion) return;
+      text = result.text;
+      partial = result.partial;
+    } catch (error) {
+      if (id === previewVersion) put("code", error.message);
+      return;
+    }
+  }
+  const lines = text
+    .slice(0, 10000)
+    .split("\n")
+    .map((line, i) => i + 1 + "  " + line)
+    .join("\n");
+  put(
+    "code",
+    lines + (partial || text.length > 10000 ? "\n… Preview truncated" : ""),
+  );
+}
+
 function select(p, focus) {
-  let n = N.get(p);
-  if (selected) selected.setAttribute("stroke-width", 1);
-  selected = n.rect;
-  selected.setAttribute("stroke-width", 3);
-  if (focus) {
-    z = 1;
-    x = svg.clientWidth / 2 - n.x;
-    y = svg.clientHeight / 2 - n.y;
-    transform();
+  const n = N.get(p);
+  currentPath = p;
+  page = 0;
+  if (focused) navigate();
+  else {
+    if (selected) selected.setAttribute("stroke-width", 1);
+    selected = n.rect;
+    selected.setAttribute("stroke-width", 3);
+    if (focus) {
+      z = 1;
+      x = svg.clientWidth / 2 - n.x;
+      y = svg.clientHeight / 2 - n.y;
+      transform();
+    }
   }
   put("title", p || data.repo);
   put("related", "");
   if (p) button("related", "↑ " + (n.parent || data.repo), n.parent);
-  for (let c of n.children) button("related", "↳ " + c, c);
-  for (let [a, b, l] of n.edges)
-    button(
-      "related",
-      a === p ? "→ " + b + " · L" + l : "← " + a + " · L" + l,
-      a === p ? b : a,
-    );
-  put(
-    "code",
-    n.dir
-      ? n.children.length + " direct entries"
-      : Object.hasOwn(data.source, p)
-        ? data.source[p]
-            .slice(0, 10000)
-            .split("\n")
-            .map((s, i) => i + 1 + "  " + s)
-            .join("\n")
-        : "Source not indexed",
-  );
+  let cursor = 0;
+  const total = n.children.length + n.edges.length;
+  function more() {
+    const end = Math.min(cursor + 40, total);
+    for (; cursor < end; cursor++) {
+      if (cursor < n.children.length) {
+        const c = n.children[cursor];
+        button("related", "↳ " + c, c);
+      } else {
+        const [a, b, l] = n.edges[cursor - n.children.length];
+        button(
+          "related",
+          a === p ? "→ " + b + " · L" + l : "← " + a + " · L" + l,
+          a === p ? b : a,
+        );
+      }
+    }
+    if (cursor < total) {
+      const btn = document.createElement("button");
+      btn.textContent = "Show more (" + (total - cursor) + " left)";
+      btn.onclick = () => {
+        btn.remove();
+        more();
+      };
+      $("related").append(btn);
+    }
+  }
+  more();
+  preview(p, n);
 }
 function draw({ graph_id, graph: d }) {
   activeQuestion?.abort();
@@ -107,6 +198,32 @@ function draw({ graph_id, graph: d }) {
     ]),
   );
   for (let [p, n] of N) if (p) N.get(n.parent).children.push(p);
+  indexed = new Set(d.indexed || Object.keys(d.source));
+  for (const edge of d.links) {
+    N.get(edge[0]).edges.push(edge);
+    N.get(edge[1]).edges.push(edge);
+  }
+  focused = N.size > 150 || d.links.length > 500;
+  $("explore").hidden = !focused;
+  put(
+    "count",
+    N.size.toLocaleString() +
+      " nodes · " +
+      d.links.length.toLocaleString() +
+      " references · " +
+      indexed.size.toLocaleString() +
+      " indexed",
+  );
+  if (focused) {
+    for (const n of N.values())
+      n.children.sort((a, b) => Number(N.get(b).dir) - Number(N.get(a).dir));
+    $("deps").onchange = () => {
+      page = 0;
+      navigate();
+    };
+    select("");
+    return;
+  }
   W = H = 0;
   function layout(p, i) {
     let n = N.get(p);
@@ -151,8 +268,6 @@ function draw({ graph_id, graph: d }) {
   for (let e of d.links) {
     let a = N.get(e[0]),
       b = N.get(e[1]);
-    a.edges.push(e);
-    b.edges.push(e);
     let s = a.y < b.y ? 1 : -1;
     element(
       "path",
@@ -213,15 +328,6 @@ function draw({ graph_id, graph: d }) {
       (n.dir ? "■ " : "● ") + (t.length > 18 ? t.slice(0, 15) + "…" : t);
     g.onclick = () => select(p);
   }
-  put(
-    "count",
-    N.size +
-      " nodes · " +
-      d.links.length +
-      " references · " +
-      Object.keys(d.source).length +
-      " files indexed",
-  );
   fit();
   select("");
 }
@@ -245,22 +351,34 @@ window.onpointermove = (e) => {
 window.onpointercancel = window.onpointerup = () => (drag = null);
 $("search").onkeydown = (e) => {
   if (data && e.key === "Enter") {
-    let p = [...N.keys()].find((p) =>
-      p.toLowerCase().includes(e.target.value.toLowerCase()),
-    );
+    const query = e.target.value.trim().toLowerCase();
+    const p =
+      [...N.keys()].find((key) => key.toLowerCase() === query) ??
+      [...N.keys()].find(
+        (key) => key.split("/").pop().toLowerCase() === query,
+      ) ??
+      [...N.keys()].find((key) => key.toLowerCase().includes(query));
     put("status", p === undefined ? "No match" : "");
     if (p !== undefined) select(p, true);
   }
 };
-$("save").onclick = () => {
+$("save").onclick = async () => {
   if (!data) return;
-  let a = document.createElement("a");
-  a.href = URL.createObjectURL(
-    new Blob([JSON.stringify(data)], { type: "application/json" }),
-  );
-  a.download = "graph.json";
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  $("save").disabled = true;
+  try {
+    const blob = data.indexed
+      ? await request("export", { graph_id: graphId })
+      : new Blob([JSON.stringify(data)], { type: "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "graph.json";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  } catch (error) {
+    put("status", error.message);
+  } finally {
+    $("save").disabled = false;
+  }
 };
 
 async function request(route, body, signal, onDelta) {
@@ -287,6 +405,7 @@ async function request(route, body, signal, onDelta) {
       "Open the address printed by Start.cmd to connect to Graph-RAG.",
     );
   }
+  if (route === "export" && response.ok) return response.blob();
   const result = await response.json();
   if (!response.ok) throw new Error(result.error || "Request failed.");
   return result;
@@ -350,6 +469,17 @@ selector.onchange = () => {
 async function loadGraph(url) {
   const submit = $("load").querySelector("button");
   submit.disabled = true;
+  const started = Date.now();
+  const progress = url
+    ? setInterval(
+        () =>
+          put(
+            "status",
+            "Mapping… " + Math.floor((Date.now() - started) / 1000) + "s",
+          ),
+        1000,
+      )
+    : null;
   put("status", url ? "Mapping…" : "Loading demo…");
   try {
     const result = await (url ? request("map", { url }) : request("demo"));
@@ -359,6 +489,7 @@ async function loadGraph(url) {
   } catch (error) {
     put("status", error.message);
   } finally {
+    clearInterval(progress);
     submit.disabled = false;
   }
 }

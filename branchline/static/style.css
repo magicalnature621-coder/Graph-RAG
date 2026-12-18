@@ -293,3 +293,49 @@ summary {
   font-size: 18px;
   padding: 7px 13px;
 }
+#explore:not([hidden]) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 14px;
+  background: #101822;
+  border-bottom: 1px solid #263443;
+  font-size: 13px;
+}
+#explore button {
+  padding: 6px 10px;
+}
+#explore button:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+#here {
+  color: #68e5c0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  flex: 1;
+  direction: rtl;
+  text-align: left;
+  unicode-bidi: plaintext;
+}
+#range {
+  color: #bacadd;
+  font-variant-numeric: tabular-nums;
+}
+g[data-i]:focus-visible rect {
+  stroke: white;
+  stroke-width: 2px;
+}
+@media (max-width: 800px) {
+  #explore:not([hidden]) {
+    flex-wrap: wrap;
+  }
+  #here {
+    order: -1;
+    flex-basis: 100%;
+  }
+  #prev {
+    margin-left: auto;
+  }
+}

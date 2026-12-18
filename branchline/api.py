@@ -88,22 +88,61 @@ def create_app(settings: Settings | None = None) -> Flask:
             raise ServiceUnavailable("Another repository is loading. Try again shortly.")
         try:
             graph = graph_rag.index_repository(url)
-            return app.json.response(graph_id=store.put(graph), graph=graph.export())
+            return app.json.response(graph_id=store.put(graph), graph=graph.for_browser())
         except ValueError as exc:
             raise BadRequest(str(exc)) from exc
         finally:
             imports.release()
 
+    def snapshot():
+        key = field("graph_id", 64)
+        graph = DEMO if key == "demo" else store.get(key)
+        if graph is None:
+            raise NotFound("Repository session expired. Map the repository again.")
+        return graph
+
+    @app.post("/api/preview")
+    def preview():
+        graph = snapshot()
+        name = request.get_json().get("path")
+        if not isinstance(name, str) or name not in graph.source:
+            raise NotFound("Source not indexed.")
+        return {
+            "text": graph.source[name][:10000],
+            "partial": name in graph.truncated or len(graph.source[name]) > 10000,
+        }
+
+    @app.post("/api/export")
+    def export_graph():
+        graph = snapshot()
+
+        def chunks():
+            # Never allocate a second complete copy of all source as a JSON string.
+            metadata = graph.export()
+            source = metadata.pop("source")
+            yield json.dumps(metadata)[:-1] + ', "source":{'
+            for i, (name, text) in enumerate(source.items()):
+                yield (
+                    ("," if i else "")
+                    + json.dumps(name)
+                    + ":"
+                    + json.dumps(text, ensure_ascii=False)
+                )
+            yield "}}"
+
+        return Response(
+            chunks(),
+            mimetype="application/json",
+            headers={"Content-Disposition": "attachment; filename=graph.json"},
+        )
+
     @app.post("/api/ask")
     def ask():
-        key = field("graph_id", 64)
+        graph = snapshot()
         question = field("question", 1000)
         provider = request.get_json().get("provider", default)
         if not isinstance(provider, str) or provider not in providers:
             raise BadRequest("That model is unavailable. Refresh the page and choose another.")
-        graph = DEMO if key == "demo" else store.get(key)
-        if graph is None:
-            raise NotFound("Repository session expired. Map the repository again.")
         if not questions.acquire(blocking=False):
             raise ServiceUnavailable("Question queue full. Try again shortly.")
         config = providers[provider]
