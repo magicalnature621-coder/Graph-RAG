@@ -66,3 +66,25 @@ test("reject untrusted archive targets and unauthenticated generation before fet
     400,
   );
 });
+test("runtime downloads and Groq reject redirects without forwarding credentials", async (t) => {
+  const calls = [];
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    calls.push([url, options.redirect]);
+    return Response.redirect("https://example.org/");
+  });
+  const runtime = await worker.fetch(
+    new Request("https://example.com/runtime/pyodide.js"),
+    env,
+  );
+  const model = await post(
+    "groq",
+    { question: "What imports this?", facts: "one file", excerpts: [] },
+    { "oai-authenticated-user-id": "demo" },
+  );
+  assert.equal(runtime.status, 502);
+  assert.equal(model.status, 502);
+  assert.deepEqual(calls, [
+    ["https://cdn.jsdelivr.net/npm/pyodide@0.29.3/pyodide.js", "manual"],
+    ["https://api.groq.com/openai/v1/chat/completions", "manual"],
+  ]);
+});

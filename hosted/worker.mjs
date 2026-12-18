@@ -31,7 +31,7 @@ async function runtime(file) {
   if (!Object.hasOwn(hashes, file)) return fail("Missing runtime file", 404);
   const res = await fetch(
     "https://cdn.jsdelivr.net/npm/pyodide@0.29.3/" + file,
-    { redirect: "error" },
+    { redirect: "manual" },
   );
   if (!res.ok) return fail("Unable to load the graph engine", 502);
   const bytes = await res.arrayBuffer();
@@ -102,7 +102,7 @@ async function groq({ question, facts, excerpts }, key) {
     "https://api.groq.com/openai/v1/chat/completions",
     {
       method: "POST",
-      redirect: "error",
+      redirect: "manual",
       headers: {
         "Content-Type": "application/json",
         Authorization: "Bearer " + key,
