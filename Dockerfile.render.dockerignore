@@ -1,0 +1,8 @@
+*
+!branchline/
+!branchline/**
+!hosted/
+!hosted/**
+**/__pycache__/
+**/*.pyc
+**/.env*

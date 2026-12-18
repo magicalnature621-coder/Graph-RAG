@@ -30,7 +30,8 @@ async function handle(route, body) {
     });
     if (!response.ok) throw new Error((await response.json()).error);
     const name = response.headers.get("X-Repository");
-    if (!name) throw new Error("Sign in again and reload the page.");
+    if (!name)
+      throw new Error("The download failed. Reload the page and try again.");
     const reader = response.body.getReader();
     const chunks = [];
     let size = 0;

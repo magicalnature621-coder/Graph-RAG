@@ -2,6 +2,16 @@
 
 Explore the file tree and dependencies of a public GitHub repository, then ask questions about the code. The graph and retrieval run locally. Choose Ollama or optional Groq generation. The demo works without a GitHub account or a model.
 
+## Public deployment on Render
+
+[Deploy to Render](https://render.com/deploy?repo=https://github.com/magicalnature621-coder/Graph-RAG)
+
+The [Blueprint](render.yaml) runs [Dockerfile.render](Dockerfile.render) on a free web service. Supply `GROQ_API_KEY` in Render's environment settings. Keep it out of Git, build arguments and browser code. Use the service's default HTTPS URL. This deployment accepts requests from its own Render origin and serves `/healthz`. The Blueprint disables automatic redeploys. Deploy the latest commit from the Render dashboard after changes.
+
+Anyone with the URL can map a public repository and ask questions without signing in. Groq requests consume the site's configured quota. [The server](hosted/render.mjs) limits Groq to 5 requests per client per minute, 15 per minute overall and 120 per hour. Archive downloads have limits of 4, 15 and 100 respectively. These counters are per process and reset on restart. They do not guarantee a spending cap. Review provider usage and set account limits where available. Graph-only questions run in the browser.
+
+Each tab uses the same Python graph engine as the desktop app via Pyodide. Reloading clears the graph. A large project requires sufficient browser memory. Ollama runs only in the desktop version.
+
 ## Run on Windows
 
 Install Python 3.10 or newer. Double-click **Start.cmd** in the repository root. The launcher creates a virtual environment, installs pinned dependencies and opens [Branchline](http://127.0.0.1:8765). Keep the terminal open. Press Ctrl+C to stop.
@@ -83,7 +93,7 @@ docker build -t branchline .
 docker run --rm -p 127.0.0.1:8765:8765 branchline
 ```
 
-## Private hosted version
+## Separate private Sites deployment
 
 The hosted build uses the same UI, graph builder, import limits and retrieval code. A browser worker runs Python through Pyodide. Your first map or question downloads the runtime. Its files are pinned to version 0.29.3 and checked against SHA-256 digests. The server streams public GitHub ZIPs. Your graph stays in the current tab and clears on reload. Large imports need enough browser memory for the ZIP and index.
 
@@ -110,7 +120,7 @@ ruff format --check .
 python -m unittest discover -v
 node --check branchline/static/app.js
 python -m hosted.build
-node --test tests/neighborhood.test.mjs tests/hosted.test.mjs
+node --test tests/neighborhood.test.mjs tests/hosted.test.mjs tests/render.test.mjs
 ```
 
 The [CI workflow](.github/workflows/ci.yml) runs checks on Python 3.10 and 3.13 and tests the container health endpoint.

@@ -49,7 +49,7 @@ async function runtime(file) {
   });
 }
 
-async function archive(url) {
+async function archive(url, signal) {
   const match =
     typeof url === "string" &&
     /^https:\/\/github\.com\/([a-zA-Z0-9-]{1,39})\/([\w.-]{1,104})\/?$/.exec(
@@ -65,6 +65,7 @@ async function archive(url) {
   const res = await fetch("https://codeload.github.com/" + name + "/zip/HEAD", {
     redirect: "manual",
     headers: { "User-Agent": "Branchline/1.0" },
+    signal,
   });
   if (!res.ok)
     return fail(
@@ -85,7 +86,7 @@ async function archive(url) {
 }
 
 const model = "openai/gpt-oss-20b";
-async function groq({ question, facts, excerpts }, key) {
+async function groq({ question, facts, excerpts }, key, signal) {
   if (!key) return fail("Groq is unavailable.", 503);
   if (
     typeof question !== "string" ||
@@ -102,6 +103,7 @@ async function groq({ question, facts, excerpts }, key) {
     "https://api.groq.com/openai/v1/chat/completions",
     {
       method: "POST",
+      signal,
       redirect: "manual",
       headers: {
         "Content-Type": "application/json",
@@ -186,11 +188,14 @@ async function serve(request, env) {
   } catch {
     return fail("Invalid request.");
   }
-  if (path === "/api/archive") return archive(data.url);
-  // Sites enforces owner-only sign-in. Never send the secret to clients.
-  if (!request.headers.get("oai-authenticated-user-id"))
+  if (path === "/api/archive") return archive(data.url, request.signal);
+  // Public mode is enabled only by the rate-limited Render server.
+  if (
+    env.publicGroq !== true &&
+    !request.headers.get("oai-authenticated-user-id")
+  )
     return fail("Sign in to use Groq.", 403);
-  return groq(data, env.GROQ_API_KEY);
+  return groq(data, env.GROQ_API_KEY, request.signal);
 }
 export default {
   async fetch(request, env) {

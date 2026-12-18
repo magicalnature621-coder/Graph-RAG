@@ -28,7 +28,8 @@ function compute(route, body) {
 export async function request(route, body, signal) {
   if (route === "demo") {
     const response = await fetch("/api/demo");
-    if (!response.ok) throw new Error("Reload the page to sign in.");
+    if (!response.ok)
+      throw new Error("Could not load the demo. Reload the page.");
     return response.json();
   }
   const evidence = await compute(route, body);

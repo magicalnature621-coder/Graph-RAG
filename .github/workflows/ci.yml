@@ -42,3 +42,20 @@ jobs:
       - name: Show startup logs on failure
         if: failure()
         run: docker logs branchline
+
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - run: docker build -f Dockerfile.render -t branchline-render .
+      - name: Smoke test the public Render container
+        run: |
+          docker run -d --name render-test -e PORT=10000 -e GROQ_API_KEY=fixture -p 127.0.0.1:10000:10000 branchline-render
+          curl -fsS --max-time 5 --retry 12 --retry-all-errors --retry-delay 1 \
+            http://127.0.0.1:10000/healthz
+          curl -fsS http://127.0.0.1:10000/api/demo | grep -q '"default_provider":"groq"'
+      - if: failure()
+        run: docker logs render-test

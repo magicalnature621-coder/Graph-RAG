@@ -1,0 +1,15 @@
+# Build the same browser engine used by the private deployment.
+FROM python:3.13-slim AS build
+WORKDIR /build
+COPY branchline/ branchline/
+COPY hosted/ hosted/
+RUN python -m hosted.build
+
+FROM node:24-alpine
+ENV NODE_ENV=production PORT=10000
+WORKDIR /app
+COPY --from=build /build/dist/ dist/
+COPY hosted/render.mjs hosted/render.mjs
+USER node
+EXPOSE 10000
+CMD ["node", "hosted/render.mjs"]

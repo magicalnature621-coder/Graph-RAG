@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: branchline-graph-rag
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile.render
+    healthCheckPath: /healthz
+    autoDeployTrigger: "off"
+    envVars:
+      - key: GROQ_API_KEY
+        sync: false
