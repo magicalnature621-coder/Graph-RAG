@@ -1,4 +1,5 @@
-import { showResult, readStream } from "./answers.js";
+import { request } from "./transport.js";
+import { showResult } from "./answers.js";
 import { drawNeighborhood } from "./neighborhood.js";
 let focused = false,
   currentPath = "",
@@ -381,36 +382,6 @@ $("save").onclick = async () => {
   }
 };
 
-async function request(route, body, signal, onDelta) {
-  const options = body
-    ? {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(body),
-      }
-    : {};
-  let response;
-  try {
-    response = await fetch("/api/" + route, { ...options, signal });
-  } catch {
-    throw new Error(
-      "Can't reach Graph-RAG. Run Start.cmd in the project folder, keep the terminal open, then reload this page and map your repository again.",
-    );
-  }
-  if (response.headers.get("content-type")?.includes("application/x-ndjson")) {
-    return readStream(response, onDelta);
-  }
-  if (!response.headers.get("content-type")?.includes("application/json")) {
-    throw new Error(
-      "Open the address printed by Start.cmd to connect to Graph-RAG.",
-    );
-  }
-  if (route === "export" && response.ok) return response.blob();
-  const result = await response.json();
-  if (!response.ok) throw new Error(result.error || "Request failed.");
-  return result;
-}
-
 const selector = $("provider");
 const preference = "branchline.provider";
 const notes = {
@@ -424,9 +395,10 @@ function describeModel() {
   $("model-note").classList.toggle("local", selector.value !== "groq");
 }
 
-function configureModels({ models, default_provider }) {
+function configureModels({ models, default_provider, hosted }) {
   selector.replaceChildren();
   for (const id of ["groq", "ollama", "graph"]) {
+    if (!Object.hasOwn(models, id) && hosted) continue;
     const name = models[id];
     const label =
       id === "graph"

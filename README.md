@@ -63,7 +63,7 @@ An expired or evicted graph ID returns HTTP 404. Remap the repository. The serve
 
 ## Deployment and configuration
 
-This is a **single-process local application**. There is no user login. Keep it on loopback. The cache lives in memory and resets on restart. Public multi-user hosting would require authentication, project permissions, shared storage and resource isolation for archive processing.
+The Flask server is a **single-process local application**. There is no user login. Keep it on loopback. The cache lives in memory and resets on restart. Public multi-user hosting would require authentication, project permissions, shared storage and resource isolation for archive processing.
 
 Set environment variables before starting the server. Use `python app.py --quiet` to skip browser launch.
 
@@ -83,6 +83,14 @@ docker build -t branchline .
 docker run --rm -p 127.0.0.1:8765:8765 branchline
 ```
 
+## Private hosted version
+
+The hosted build uses the same UI, graph builder, import limits and retrieval code. A browser worker runs Python through Pyodide. Your first map or question downloads the runtime. Its files are pinned to version 0.29.3 and checked against SHA-256 digests. The server streams public GitHub ZIPs. Your graph stays in the current tab and clears on reload. Large imports need enough browser memory for the ZIP and index.
+
+In **Groq** mode only, the server sends your question and selected evidence to Groq. **Graph only** keeps retrieval in your tab. Ollama is available in the Desktop version. The hosted version uses a separate server secret, so changing your local `.env` does not update the hosted key.
+
+Build with `python -m hosted.build` from the repository root. The Worker entry point is `dist/server/index.js`. Deploy behind owner-only Sites authentication. The Groq endpoint relies on the platform-provided user identity header and a server-side `GROQ_API_KEY` secret. Keep this deployment private. Anyone allowed to sign in could use the configured Groq account.
+
 ## Scope and limits
 
 - Use trusted public repositories. The importer reads the archive without checking out or running project code. GitHub archives may omit submodule contents and export-ignored files.
@@ -101,7 +109,8 @@ ruff check .
 ruff format --check .
 python -m unittest discover -v
 node --check branchline/static/app.js
-node --test tests/neighborhood.test.mjs
+python -m hosted.build
+node --test tests/neighborhood.test.mjs tests/hosted.test.mjs
 ```
 
 The [CI workflow](.github/workflows/ci.yml) runs checks on Python 3.10 and 3.13 and tests the container health endpoint.

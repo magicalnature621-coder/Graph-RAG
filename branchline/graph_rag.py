@@ -6,7 +6,10 @@ from .graph import Graph, build_graph
 
 
 def index_repository(url: str) -> Graph:
-    repo, files = ingestion.download(url)
+    return index_files(*ingestion.download(url))
+
+
+def index_files(repo: str, files: dict[str, str | None]) -> Graph:
     graph = build_graph(repo, files)
     # Resolve imports against whole files before limiting stored source. Divide
     # remaining space across larger files so the end of the tree stays searchable.
