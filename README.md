@@ -41,7 +41,7 @@ For generated answers, install Ollama, run `ollama pull llama3.2` and keep Ollam
 
 Start with [branchline/graph_rag.py](branchline/graph_rag.py). It coordinates two operations.
 
-- **Index a repository.** [ingestion.py](branchline/ingestion.py) validates the URL and reads the default branch ZIP. Archives over 4 MiB use temporary storage that is released after import. [graph.py](branchline/graph.py) builds the parent/child and incoming/outgoing indexes. [store.py](branchline/store.py) keeps a bounded, expiring set of snapshots with distinct IDs so tabs can query different repositories.
+- **Index a repository.** [ingestion.py](branchline/ingestion.py) validates the URL and reads the default branch ZIP. The ZIP uses temporary storage that is released after import. [graph.py](branchline/graph.py) builds the parent/child and incoming/outgoing indexes. [store.py](branchline/store.py) keeps a bounded, expiring set of snapshots with distinct IDs so tabs can query different repositories.
 - **Answer a question.** [retrieval.py](branchline/retrieval.py) assigns 10 points per path match or 1 per source-only match. It expands the top result by one hop, gathers up to 12 reference facts and selects up to eight paths for context. [generation.py](branchline/generation.py) submits those facts and numbered excerpts to local Ollama. An unmatched question skips the model.
 
 [app.py](app.py) starts Waitress. [api.py](branchline/api.py) handles JSON validation, origin checks, request limits and errors. [static/](branchline/static/) contains HTML, CSS and JavaScript for rendering, navigation and requests. The browser sends a graph ID and question. Python builds the prompt.

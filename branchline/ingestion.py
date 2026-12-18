@@ -6,7 +6,7 @@ import time
 import zipfile
 import zlib
 from http.client import HTTPException
-from tempfile import SpooledTemporaryFile
+from tempfile import TemporaryFile
 from typing import BinaryIO
 from urllib.error import HTTPError
 from urllib.request import HTTPRedirectHandler, build_opener
@@ -40,7 +40,8 @@ def repository_name(url: str) -> str:
 def fetch_archive(repo: str) -> BinaryIO:
     target = f"https://codeload.github.com/{repo}/zip/HEAD"
     deadline = time.monotonic() + 120
-    data = SpooledTemporaryFile(max_size=4 * 1024**2, mode="w+b")
+    # Python 3.10 zipfile needs seekable(), missing on its SpooledTemporaryFile.
+    data = TemporaryFile(mode="w+b")
     try:
         with build_opener(NoRedirect()).open(target, timeout=30) as response:
             while chunk := response.read1(65536):
