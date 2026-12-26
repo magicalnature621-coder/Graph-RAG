@@ -1,0 +1,8 @@
+{
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "better-auth": "1.7.32",
+    "pg": "8.23.1"
+  }
+}

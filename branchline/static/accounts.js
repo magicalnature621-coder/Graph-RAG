@@ -1,26 +1,14 @@
-import { AuthClient } from "./supabase-auth.js";
-import { projectUrl, publishableKey } from "./account-config.js";
+import { createClient } from "./account-client.js";
 import { formatAnswer } from "./answers.js";
 
 const $ = (id) => document.getElementById(id);
 const put = (id, text) => ($(id).textContent = text);
 const PAGE = 20;
 
-export function initAccounts(
-  reset,
-  openRepo,
-  config = { projectUrl, publishableKey },
-) {
-  const { projectUrl: endpoint, publishableKey: key } = config;
-  const guest = { userId: () => null, save: () => {} };
-  if (!endpoint || !key) return guest;
-  const auth = new AuthClient({
-    url: endpoint + "/auth/v1",
-    headers: { apikey: key },
-    storageKey: "branchline.account." + new URL(endpoint).hostname,
-    detectSessionInUrl: false,
-    flowType: "pkce",
-  });
+export function initAccounts(reset, openRepo, config) {
+  const client = createClient(config);
+  if (!client) return { userId: () => null, save: () => {} };
+  const { auth, request } = client;
   const form = $("credentials"),
     dialog = $("account-dialog"),
     history = $("history-dialog");
@@ -118,7 +106,7 @@ export function initAccounts(
           ? "Too many attempts. Please try again later."
           : create
             ? err.message
-            : "Login failed. Check your email, password and email confirmation.",
+            : "Login failed. Check your email and password.",
       );
     } finally {
       $("auth-submit").disabled = $("auth-switch").disabled = false;
@@ -135,25 +123,6 @@ export function initAccounts(
       $("signout").disabled = false;
     }
   };
-  async function request(id, method, query = "", body) {
-    const {
-      data: { session },
-    } = await auth.getSession();
-    if (!id || session?.user.id !== id || id !== userId())
-      throw new Error("Session changed");
-    const res = await fetch(endpoint + "/rest/v1/branchline_chats" + query, {
-      method,
-      cache: "no-store",
-      headers: {
-        apikey: key,
-        Authorization: "Bearer " + session.access_token,
-        "Content-Type": "application/json",
-      },
-      body: body ? JSON.stringify(body) : undefined,
-    });
-    if (!res.ok) throw new Error("History unavailable");
-    return method === "GET" ? res.json() : null;
-  }
   async function save(id, repo, question, result, provider) {
     if (!id || id !== userId()) return;
     const answer = result.mode === "graph" ? result.facts : result.answer;

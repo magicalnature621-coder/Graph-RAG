@@ -30,7 +30,14 @@ export function limiter(perClient, perMinute, perHour) {
   };
 }
 
-export function renderServer({ GROQ_API_KEY, RENDER_EXTERNAL_URL } = {}) {
+export function renderServer(config = {}) {
+  const { GROQ_API_KEY, RENDER_EXTERNAL_URL } = config;
+  const accountApi =
+    config.DATABASE_URL &&
+    config.BETTER_AUTH_SECRET &&
+    import("./accounts.mjs").then(({ accounts }) => accounts(config));
+  const allowLogin = limiter(10, 60, 600);
+  const allowHistory = limiter(100, 500, 5000);
   const env = { GROQ_API_KEY, publicGroq: true };
   const allowGroq = limiter(5, 15, 120);
   const allowArchive = limiter(4, 15, 100);
@@ -41,6 +48,13 @@ export function renderServer({ GROQ_API_KEY, RENDER_EXTERNAL_URL } = {}) {
     const path = url.pathname;
     if (!["GET", "POST"].includes(req.method))
       return reject(res, 405, "Method not allowed.");
+    const accountRoute =
+      /^\/api\/account\/(session|login|logout|signup|save|list|delete)$/.exec(
+        path,
+      );
+    if (accountRoute && (!accountApi || req.method !== "POST"))
+      return reject(res, 404, "Accounts unavailable.");
+    const limit = accountRoute?.[1] === "save" ? 420000 : 65536;
     const limited = req.method === "POST" || path.startsWith("/runtime/");
     if (limited && active >= 12)
       return reject(res, 503, "Server busy. Try again shortly.");
@@ -62,19 +76,35 @@ export function renderServer({ GROQ_API_KEY, RENDER_EXTERNAL_URL } = {}) {
             403,
             "Open this service in your browser and try again.",
           );
-        if (Number(req.headers["content-length"]) > 65536)
+        if (Number(req.headers["content-length"]) > limit)
           return reject(res, 413, "Request too large.");
         const chunks = [];
         let size = 0;
         for await (const chunk of req) {
           size += chunk.length;
-          if (size > 65536) return reject(res, 413, "Request too large.");
+          if (size > limit) return reject(res, 413, "Request too large.");
           chunks.push(chunk);
         }
         body = Buffer.concat(chunks);
         const client =
           req.headers["x-forwarded-for"]?.split(",")[0].trim().slice(0, 64) ||
           req.socket.remoteAddress;
+        if (accountRoute) {
+          const rate = ["login", "signup"].includes(accountRoute[1])
+            ? allowLogin
+            : allowHistory;
+          if (!rate(client)) return reject(res, 429, "Try again later.");
+          const result = await (await accountApi)(path, req, body);
+          const cookies = result.headers.getSetCookie();
+          if (cookies.length) res.setHeader("Set-Cookie", cookies);
+          res.writeHead(result.status, {
+            "Content-Type": "application/json",
+            "Cache-Control": "no-store",
+            "X-Content-Type-Options": "nosniff",
+          });
+          res.end(await result.text());
+          return;
+        }
         const allow =
           path === "/api/groq"
             ? allowGroq

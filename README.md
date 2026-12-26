@@ -14,9 +14,20 @@ Each tab uses the same Python graph engine as the desktop app via Pyodide. Reloa
 
 ## Guest access and saved answers
 
-Guests can map repositories and ask questions immediately. With Supabase configured, use **Sign up** or **Log in** to start saving subsequent questions and answers. Open **Chat history** to revisit an answer, reopen its repository at the current revision, or delete a saved entry. Chats include the repository name, provider and time. Answers can include source excerpts. The graph itself stays in the tab. Logging out clears the displayed question and answer.
+Guests can map repositories and ask questions immediately. On Render, use **Sign up** or **Log in** to start saving subsequent questions and answers. Open **Chat history** to revisit an answer, reopen its repository at the current revision, or delete a saved entry. Chats include the repository name, provider and time. Answers can include source excerpts. The graph itself stays in the tab. Logging out clears the displayed question and answer.
 
-For a new installation, create a Supabase project and apply [the database migration](accounts/001_history.sql) once. Enable email and password signup in Supabase Auth, set the Site URL to the deployment URL and configure custom SMTP for public email confirmation. Add the project HTTPS URL and its **publishable** key to [account-config.js](branchline/static/account-config.js). Never put an administrative key, database password or Groq key in this file. Missing settings leave the application in guest mode.
+### Render and Neon
+
+The Render build uses Better Auth with email and password, same-origin session cookies and Neon Postgres. Signups start a session immediately. Email delivery and address verification are not configured. The server checks ownership for every history operation. Only the server receives database credentials.
+
+1. Install Node 24 or newer and run `npm ci --prefix hosted --ignore-scripts`.
+2. Set `DATABASE_URL` in your shell to the direct owner connection for an empty Neon database and run `node hosted/migrate.mjs`. This creates the auth tables and applies [the history schema](accounts/neon.sql).
+3. Use a separate login with SELECT, INSERT, UPDATE and DELETE on the five application tables. Set its pooled URL as `DATABASE_URL` in Render with `sslmode=verify-full`. Set `BETTER_AUTH_SECRET` to a stable random secret of at least 32 bytes and keep `GROQ_API_KEY`. Render supplies `RENDER_EXTERNAL_URL`.
+4. Build with `python -m hosted.build`. To test with a test database, export the runtime URL and run `node hosted/smoke.mjs`. The test creates and cleans up two disposable users.
+
+### Optional standalone Python accounts
+
+The Python app defaults to guest mode. For a separate local installation, create a Supabase project and apply [the database migration](accounts/001_history.sql) once. Enable email and password signup in Supabase Auth, set the Site URL to the deployment URL and configure custom SMTP for public email confirmation. Add the project HTTPS URL and its **publishable** key to [account-config.js](branchline/static/account-config.js). Never put an administrative key, database password or Groq key in this file. Missing settings leave the application in guest mode.
 
 The browser uses the pinned Supabase Auth client. The database derives ownership from the authenticated session and uses row-level policies for reads, writes and deletes. To rebuild the bundled client and run the account tests, run `npm ci --ignore-scripts`, `npm run build` and `npm test` inside `accounts/` with Node 24 or newer. Tests use PGlite and simulated Auth responses.
 

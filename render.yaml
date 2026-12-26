@@ -7,5 +7,9 @@ services:
     healthCheckPath: /healthz
     autoDeployTrigger: "off"
     envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: BETTER_AUTH_SECRET
+        generateValue: true
       - key: GROQ_API_KEY
         sync: false

@@ -23,10 +23,11 @@ def build():
         "answers.js",
         "neighborhood.js",
         "accounts.js",
-        "account-config.js",
-        "supabase-auth.js",
     ):
         assets["/static/" + name] = (APP / "static" / name).read_text(encoding="utf8")
+    assets["/static/account-client.js"] = (HOST / "account-client.js").read_text(
+        encoding="utf8"
+    )
     # Only package source files used by the Python graph engine. Never copy a working tree or .env.
     modules = {
         name + ".py": (APP / (name + ".py")).read_text(encoding="utf8")
